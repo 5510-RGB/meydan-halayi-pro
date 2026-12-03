@@ -313,20 +313,37 @@ function handleGiftEvent({ userId, nickname, avatar = '', giftName = 'Gül', dia
   addFactionScore(player.faction, tierConfig.teamPoints);
   addDonorScore(player, totalDiamonds);
 
+  // En çok toplam hediye atan kişi HALAY BAŞI olur (Taht Kavgası!)
+  const topDonor = getTopDonors(1)[0];
   let previousLeaderName = null;
+  let becameLeader = false;
 
-  // Tier 1 ve üzeri: Gönderen kişiyi Halay Başı yap (Taht Kavgası!)
-  if (tierConfig.tier >= 1) {
-    if (halayBasiId && halayBasiId !== player.userId) {
-      const prev = players.get(halayBasiId);
-      if (prev) {
-        previousLeaderName = prev.nickname;
-        prev.isLeader = false;
+  if (topDonor) {
+    const newLeaderId = String(topDonor.userId);
+    const prevLeader = halayBasiId ? players.get(halayBasiId) : null;
+
+    if (halayBasiId !== newLeaderId) {
+      if (prevLeader) {
+        previousLeaderName = prevLeader.nickname;
+        prevLeader.isLeader = false;
       }
+      halayBasiId = newLeaderId;
+      const newLeaderPlayer = players.get(newLeaderId);
+      if (newLeaderPlayer) {
+        newLeaderPlayer.isLeader = true;
+        newLeaderPlayer.totalDiamonds = topDonor.diamonds;
+      }
+      becameLeader = (newLeaderId === player.userId);
+    } else if (newLeaderId === player.userId) {
+      player.isLeader = true;
+      player.totalDiamonds = topDonor.diamonds;
+      becameLeader = true;
     }
-    halayBasiId = player.userId;
-    player.isLeader = true;
   }
+
+  // Oyuncunun kendi toplam jetonunu güncelle
+  const myDonorRecord = donorLeaderboard.get(player.userId);
+  player.totalDiamonds = myDonorRecord ? myDonorRecord.diamonds : totalDiamonds;
 
   // Tier 2+: Takım arkadaşlarına Altın Yelek & 2X Buff
   if (tierConfig.tier >= 2) {
@@ -342,12 +359,19 @@ function handleGiftEvent({ userId, nickname, avatar = '', giftName = 'Gül', dia
     activeSpeedMultiplier = Math.max(activeSpeedMultiplier, tierConfig.speedMultiplier || 1.5);
   }
 
-  const announcement = tierConfig.announcement(
+  let announcement = tierConfig.announcement(
     player.nickname,
     giftName,
     totalDiamonds,
     previousLeaderName
   );
+
+  if (tierConfig.tier === 1 && !becameLeader && topDonor) {
+    const needed = Math.max(1, topDonor.diamonds - player.totalDiamonds + 1);
+    announcement = `🌹 ${player.nickname} +${totalDiamonds} Jeton attı! Ortaya Halay Başı olmak için ${needed} Jeton daha!`;
+  } else if (becameLeader && previousLeaderName) {
+    announcement = `👑 ${player.nickname} (${player.totalDiamonds} 💎), ${previousLeaderName}'nin elinden mendili kaptı ve ORTAYA ÇIKTI!`;
+  }
 
   io.emit('gift:event', {
     tier: tierConfig.tier,
@@ -358,6 +382,10 @@ function handleGiftEvent({ userId, nickname, avatar = '', giftName = 'Gül', dia
     faction: player.faction,
     giftName,
     diamonds: totalDiamonds,
+    totalDiamonds: player.totalDiamonds,
+    halayBasiId,
+    topDonorDiamonds: topDonor ? topDonor.diamonds : totalDiamonds,
+    becameLeader,
     previousLeaderName,
     announcement,
     sound: tierConfig.sound,
@@ -383,31 +411,15 @@ function handleChatMessage({ userId, nickname, avatar = '', comment = '' }) {
   const norm = normalizeText(comment);
   if (!norm) return;
 
+  // Yorum yapan HERKES halaya katılır; mesajda şehir/takım varsa yeleği o renge bürünür
   const faction = parseFactionFromMessage(comment);
-  const wantsHalay =
-    norm.includes('halay') ||
-    norm.includes('katil') ||
-    norm.includes('gir') ||
-    norm.includes('oyna') ||
-    Boolean(faction);
-
-  if (wantsHalay) {
-    ensurePlayerJoined({
-      userId,
-      nickname,
-      avatar,
-      faction: faction || DEFAULT_FACTION
-    });
-  } else {
-    // Mevcut oyuncu yorum yazdıysa pasiflik süresini sıfırla
-    const existing = players.get(String(userId));
-    if (existing) {
-      existing.lastActiveAt = Date.now();
-      existing.energy = Math.min(100, existing.energy + 20);
-      existing.tired = false;
-      io.emit('player:update', existing);
-    }
-  }
+  const existing = players.get(String(userId));
+  ensurePlayerJoined({
+    userId,
+    nickname,
+    avatar,
+    faction: faction || (existing ? existing.faction : DEFAULT_FACTION)
+  });
 }
 
 // ============================================================================

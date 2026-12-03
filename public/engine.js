@@ -280,6 +280,7 @@
       energy: typeof p.energy === 'number' ? p.energy : 100,
       tired: Boolean(p.tired),
       isLeader: Boolean(p.isLeader),
+      totalDiamonds: p.totalDiamonds || 0,
       goldBuffUntil: p.goldBuffUntil || 0,
       // Alt kapıdan koşarak giriş koordinatları
       x: CENTER_X + (Math.random() - 0.5) * 180,
@@ -534,11 +535,24 @@
         faction: ev.faction,
         energy: 100,
         tired: false,
-        isLeader: true
+        isLeader: ev.halayBasiId === ev.userId,
+        totalDiamonds: ev.totalDiamonds || ev.diamonds
       });
+    } else {
+      const senderDancer = dancers.find((d) => d.userId === ev.userId);
+      if (senderDancer) {
+        senderDancer.totalDiamonds = ev.totalDiamonds || (senderDancer.totalDiamonds + ev.diamonds);
+      }
     }
 
-    promoteHalayBasi(ev.userId);
+    // Sadece en çok hediye atan (sunucudan gelen halayBasiId) ortaya Halay Başı olarak çıkar
+    if (ev.halayBasiId) {
+      promoteHalayBasi(ev.halayBasiId);
+      const leaderObj = dancers.find((d) => d.userId === ev.halayBasiId);
+      if (leaderObj && ev.topDonorDiamonds) {
+        leaderObj.totalDiamonds = ev.topDonorDiamonds;
+      }
+    }
 
     if (ev.tier === 1) {
       showCenterAlert('🌹 TAHT KAVGASI', ev.announcement, '', 3600);
@@ -1004,7 +1018,11 @@
     const inRaid = now < zabitaRaidUntil;
     const inAgaClap = agaMode && now < agaMode.until;
 
-    // 1) Hedef pozisyonları güncelle
+    // 1) Hedef pozisyonları güncelle (Halay Başı ORTADA altın sahnede, diğerleri etrafında elips halayda!)
+    const ringDancers = dancers.filter((d) => !d.isLeader && !d.leaving);
+    const ringCount = Math.max(1, ringDancers.length);
+    let ringIdx = 0;
+
     for (let i = dancers.length - 1; i >= 0; i--) {
       const d = dancers[i];
 
@@ -1028,40 +1046,67 @@
         continue;
       }
 
-      // Zabıta baskınında VIP kişi ortada tek başına halay çeker
-      if (inRaid && d.userId === zabitaVipId) {
-        const tx = CENTER_X;
-        const ty = CENTER_Y + 95;
+      // En çok hediye atan HALAY BAŞI veya Zabıta baskınındaki VIP kişi MEYDANIN ORTASINDA!
+      if (d.isLeader || (inRaid && d.userId === zabitaVipId)) {
+        const tx = CENTER_X + Math.sin(beatTime * Math.PI * 0.5) * 26;
+        const ty = CENTER_Y + 150;
         d.x += (tx - d.x) * Math.min(1, dt * 6);
         d.y += (ty - d.y) * Math.min(1, dt * 6);
-        d.scale += (1.65 - d.scale) * Math.min(1, dt * 6);
+        const targetLeaderScale = inRaid && d.userId === zabitaVipId ? 1.65 : 1.5;
+        d.scale += (targetLeaderScale - d.scale) * Math.min(1, dt * 6);
         continue;
       }
 
-      // Elips yörünge hedefi (index 0 = Halay Başı)
-      const angleStep = (Math.PI * 2) / Math.max(1, count);
-      const angle = orbitPhase - i * angleStep;
-      // 35+ kişi olunca hafif iç-dış çift halka efekti (çakışmayı önler)
-      const ringFactor = count > 34 && i % 2 === 1 ? 0.78 : 1.0;
+      // Diğer tüm oyuncular Halay Başının etrafında elips yörüngede halay çeker
+      const angleStep = (Math.PI * 2) / ringCount;
+      const angle = orbitPhase - ringIdx * angleStep;
+      const ringFactor = ringCount > 34 && ringIdx % 2 === 1 ? 0.8 : 1.0;
       const tx = CENTER_X + Math.cos(angle) * ORBIT_RX * ringFactor;
       const ty = CENTER_Y + Math.sin(angle) * ORBIT_RY * ringFactor;
+      ringIdx++;
 
       d.x += (tx - d.x) * Math.min(1, dt * 5.5);
       d.y += (ty - d.y) * Math.min(1, dt * 5.5);
 
-      const desiredScale = d.isLeader ? 1.45 : (count > 40 ? 0.85 : 1.0);
+      const desiredScale = ringCount > 40 ? 0.85 : 1.0;
       d.scale += (desiredScale - d.scale) * Math.min(1, dt * 6);
     }
 
-    // 2) Omuz hizasında kalkık eller & el ele tutuşma bağı (Halay zinciri)
-    if (!inRaid && dancers.length >= 2) {
+    // Ortadaki Halay Başı için altın spot podyum halkası
+    const centerLeader = dancers.find((d) => d.isLeader && !d.leaving);
+    if (centerLeader) {
+      ctx.save();
+      const pulse = 1 + Math.sin(now * 0.006) * 0.07;
+      const spotGrad = ctx.createRadialGradient(
+        centerLeader.x, centerLeader.y + 42, 8,
+        centerLeader.x, centerLeader.y + 42, 90 * pulse
+      );
+      spotGrad.addColorStop(0, 'rgba(250, 204, 21, 0.55)');
+      spotGrad.addColorStop(0.6, 'rgba(245, 158, 11, 0.22)');
+      spotGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.fillStyle = spotGrad;
+      ctx.beginPath();
+      ctx.ellipse(centerLeader.x, centerLeader.y + 42, 92 * pulse, 36 * pulse, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(centerLeader.x, centerLeader.y + 42, 62 * pulse, 23 * pulse, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2) Omuz hizasında kalkık eller & el ele tutuşma bağı (Dış halay çemberi)
+    if (!inRaid && ringDancers.length >= 2) {
       ctx.save();
       const armPump = Math.sin(beatTime * Math.PI * 2) * 8;
-      for (let i = 0; i < dancers.length - 1; i++) {
-        const a = dancers[i];
-        const b = dancers[i + 1];
+      for (let i = 0; i < ringDancers.length; i++) {
+        const a = ringDancers[i];
+        const b = ringDancers[(i + 1) % ringDancers.length];
         if (a.leaving || b.leaving || a.tired || b.tired) continue;
-        if (Math.hypot(a.x - b.x, a.y - b.y) > 250) continue;
+        if (now < a.knockedUntil || now < b.knockedUntil) continue;
+        if (Math.hypot(a.x - b.x, a.y - b.y) > 280) continue;
 
         const aHandX = a.x + (b.x > a.x ? 20 : -20) * (a.scale || 1);
         const aHandY = a.y - 16 * (a.scale || 1) - armPump;
@@ -1316,8 +1361,27 @@
     // ---- Etiketler (Döndürülmemiş, net okunaklı) ----
     const topY = d.y - stepBounce - 56 * s;
 
-    // Şehir / Takım Rozeti
-    if (d.faction && d.faction.code) {
+    // Şehir / Takım Rozeti (Halay Başı için özel altın taç rozeti)
+    if (d.isLeader) {
+      ctx.save();
+      ctx.font = '900 15px "Segoe UI", sans-serif';
+      const crownLabel = d.totalDiamonds > 0
+        ? `👑 HALAY BAŞI • 💎 ${d.totalDiamonds}`
+        : '👑 HALAY BAŞI';
+      const tw = ctx.measureText(crownLabel).width + 18;
+      ctx.fillStyle = '#b45309';
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(d.x - tw / 2, topY - 24, tw, 22, 11);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(crownLabel, d.x, topY - 13);
+      ctx.restore();
+    } else if (d.faction && d.faction.code) {
       ctx.save();
       ctx.font = '800 13px "Segoe UI", sans-serif';
       const badgeText = d.faction.code;
