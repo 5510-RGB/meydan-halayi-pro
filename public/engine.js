@@ -1057,12 +1057,14 @@
         continue;
       }
 
-      // Diğer tüm oyuncular Halay Başının etrafında elips yörüngede halay çeker
+      // Diğer tüm oyuncular Halay Başının etrafında el ele tutuşabilecek mesafede halay çeker
+      const dynamicRx = Math.min(ORBIT_RX, Math.max(225, 160 + ringCount * 11));
+      const dynamicRy = Math.min(ORBIT_RY, Math.max(210, 150 + ringCount * 10));
       const angleStep = (Math.PI * 2) / ringCount;
       const angle = orbitPhase - ringIdx * angleStep;
       const ringFactor = ringCount > 34 && ringIdx % 2 === 1 ? 0.8 : 1.0;
-      const tx = CENTER_X + Math.cos(angle) * ORBIT_RX * ringFactor;
-      const ty = CENTER_Y + Math.sin(angle) * ORBIT_RY * ringFactor;
+      const tx = CENTER_X + Math.cos(angle) * dynamicRx * ringFactor;
+      const ty = CENTER_Y + Math.sin(angle) * dynamicRy * ringFactor;
       ringIdx++;
 
       d.x += (tx - d.x) * Math.min(1, dt * 5.5);
@@ -1097,39 +1099,54 @@
       ctx.restore();
     }
 
-    // 2) Omuz hizasında kalkık eller & el ele tutuşma bağı (Dış halay çemberi)
+    // 2) Omuz hizasında kalkık dirsekler & kenetli el ele tutuşma bağı (Halay zinciri)
     if (!inRaid && ringDancers.length >= 2) {
       ctx.save();
-      const armPump = Math.sin(beatTime * Math.PI * 2) * 8;
+      const armPump = Math.sin(beatTime * Math.PI * 2) * 10;
       for (let i = 0; i < ringDancers.length; i++) {
         const a = ringDancers[i];
         const b = ringDancers[(i + 1) % ringDancers.length];
         if (a.leaving || b.leaving || a.tired || b.tired) continue;
         if (now < a.knockedUntil || now < b.knockedUntil) continue;
-        if (Math.hypot(a.x - b.x, a.y - b.y) > 280) continue;
+        if (Math.hypot(a.x - b.x, a.y - b.y) > 520) continue;
 
-        const aHandX = a.x + (b.x > a.x ? 20 : -20) * (a.scale || 1);
-        const aHandY = a.y - 16 * (a.scale || 1) - armPump;
-        const bHandX = b.x + (a.x > b.x ? 20 : -20) * (b.scale || 1);
-        const bHandY = b.y - 16 * (b.scale || 1) - armPump;
-        const midX = (aHandX + bHandX) / 2;
-        const midY = (aHandY + bHandY) / 2 - 10;
+        const aBounce = Math.abs(Math.sin(beatTime * Math.PI + a.bobOffset)) * 16;
+        const bBounce = Math.abs(Math.sin(beatTime * Math.PI + b.bobOffset)) * 16;
+        const ax = a.x;
+        const ay = a.y - aBounce - 4;
+        const bx = b.x;
+        const by = b.y - bBounce - 4;
 
-        // Beyaz gömlek kolu
-        ctx.strokeStyle = '#f8fafc';
-        ctx.lineWidth = 8;
+        // İki oyuncunun ortasında yukarı kalkık kenetlenen eller
+        const handX = (ax + bx) / 2;
+        const handY = (ay + by) / 2 - 22 - armPump;
+
+        // Kolların dış konturu (koyu gölge hattı, net görünürlük)
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.75)';
+        ctx.lineWidth = 12;
         ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
         ctx.beginPath();
-        ctx.moveTo(a.x, a.y - 4);
-        ctx.quadraticCurveTo(midX, midY, b.x, b.y - 4);
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(handX, handY);
+        ctx.lineTo(bx, by);
         ctx.stroke();
 
-        // Kenetlenen eller
+        // Beyaz gömlek kolları
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 7.5;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(handX, handY);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+
+        // Kenetlenen eller (ten rengi, sıcak konturlu)
         ctx.fillStyle = '#fdba74';
         ctx.strokeStyle = '#9a3412';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(midX, midY + 2, 6, 0, Math.PI * 2);
+        ctx.arc(handX, handY, 7.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
