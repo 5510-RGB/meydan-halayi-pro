@@ -40,7 +40,9 @@
     leader: '/sprites/leader.jpg',
     m1: '/sprites/dancer_m1.jpg',
     f1: '/sprites/dancer_f1.jpg',
-    m2: '/sprites/dancer_m2.jpg'
+    m2: '/sprites/dancer_m2.jpg',
+    davulcu: '/sprites/davulcu.jpg',
+    zurnaci: '/sprites/zurnaci.jpg'
   };
   const DANCER_VARIANTS = ['m1', 'f1', 'm2'];
   const processedSprites = {}; // key -> offscreen Canvas (transparent + cropped)
@@ -875,9 +877,9 @@
       ctx.restore();
     }
 
-    // Davulcu (Sol) ve Zurnacı (Sağ)
-    drawMusician(CENTER_X - 96, CENTER_Y - 12 - bounce, 'davul', now);
-    drawMusician(CENTER_X + 96, CENTER_Y - 12 - bounce * 0.85, 'zurna', now);
+    // GTA Tarzı Gerçekçi Davulcu (Sol) ve Zurnacı (Sağ)
+    drawMusician(CENTER_X - 108, CENTER_Y + 35, 'davul', now, bounce);
+    drawMusician(CENTER_X + 108, CENTER_Y + 35, 'zurna', now, bounce * 0.85);
 
     // Zurnadan çıkan uçuşan müzik notaları
     if (Math.random() < 0.06) {
@@ -905,86 +907,30 @@
     ctx.fill();
   }
 
-  function drawMusician(x, y, role, now) {
+  function drawMusician(x, y, role, now, bounce = 0) {
+    const sprite = role === 'davul' ? processedSprites.davulcu : processedSprites.zurnaci;
+    const sway = Math.sin(beatTime * Math.PI + (role === 'davul' ? 0 : 1.2)) * 0.06;
+    const stretchY = 1 + (bounce / 12) * 0.05;
+    const stretchX = 1 - (bounce / 12) * 0.03;
+    const targetH = 152;
+
     ctx.save();
     ctx.translate(x, y);
 
     // Gölge
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.fillStyle = 'rgba(0,0,0,0.48)';
     ctx.beginPath();
-    ctx.ellipse(0, 44, 24, 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 2, 36, 11, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Gövde (Yöresel yelek)
-    ctx.fillStyle = role === 'davul' ? '#b91c1c' : '#1d4ed8';
-    ctx.beginPath();
-    ctx.roundRect(-18, -4, 36, 38, 10);
-    ctx.fill();
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
+    ctx.translate(0, -bounce);
+    ctx.rotate(sway);
+    ctx.scale(stretchX, stretchY);
 
-    // Kafa
-    ctx.fillStyle = '#fed7aa';
-    ctx.beginPath();
-    ctx.arc(0, -20, 15, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Fes / Şapka
-    ctx.fillStyle = '#991b1b';
-    ctx.fillRect(-13, -38, 26, 12);
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(-13, -29, 26, 3);
-
-    // Bıyık
-    ctx.strokeStyle = '#1c1917';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-8, -15);
-    ctx.quadraticCurveTo(0, -19, 8, -15);
-    ctx.stroke();
-
-    if (role === 'davul') {
-      // Büyük Davul
-      ctx.fillStyle = '#f59e0b';
-      ctx.strokeStyle = '#78350f';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.arc(14, 14, 22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#fef3c7';
-      ctx.beginPath();
-      ctx.arc(14, 14, 16, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Tokmak vuruş animasyonu
-      const hit = Math.sin(beatTime * Math.PI * 2) * 0.6;
-      ctx.save();
-      ctx.translate(28, 2);
-      ctx.rotate(-0.6 + hit);
-      ctx.strokeStyle = '#78350f';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(-22, 16);
-      ctx.stroke();
-      ctx.restore();
-    } else {
-      // Zurna
-      const tilt = Math.sin(now * 0.012) * 0.14;
-      ctx.save();
-      ctx.translate(-8, -14);
-      ctx.rotate(tilt);
-      ctx.fillStyle = '#b45309';
-      ctx.beginPath();
-      ctx.moveTo(0, -3);
-      ctx.lineTo(-42, -9);
-      ctx.lineTo(-42, 9);
-      ctx.lineTo(0, 3);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+    if (sprite) {
+      const aspect = sprite.width / sprite.height;
+      const drawW = targetH * aspect;
+      ctx.drawImage(sprite, -drawW / 2, -targetH, drawW, targetH);
     }
 
     ctx.restore();
