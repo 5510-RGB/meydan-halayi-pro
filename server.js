@@ -796,8 +796,27 @@ io.on('connection', (socket) => {
 });
 
 // ============================================================================
+// BAŞLANGIÇ CANLILIĞI (Yayın açılır açılmaz boş meydan görünmesin)
+// ============================================================================
+
+function seedInitialDancers() {
+  if (players.size > 0) return;
+  const starterFactions = ['63', '34', '06', 'gs', 'fb', 'bjk', '23', '21'];
+  starterFactions.forEach((code, idx) => {
+    const bot = createRandomBot(code);
+    if (idx === 0) {
+      halayBasiId = bot.userId;
+      bot.isLeader = true;
+    }
+  });
+  emitLeaderboards();
+}
+
+// ============================================================================
 // SUNUCUYU BAŞLAT
 // ============================================================================
+
+seedInitialDancers();
 
 server.listen(PORT, () => {
   console.log(`\n🔥 Meydan Halayı Pro çalışıyor: http://localhost:${PORT}`);

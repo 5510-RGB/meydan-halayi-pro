@@ -775,8 +775,23 @@
     }
 
     // Davulcu (Sol) ve Zurnacı (Sağ)
-    drawMusician(CENTER_X - 88, CENTER_Y - 10 - bounce, 'davul', now);
-    drawMusician(CENTER_X + 88, CENTER_Y - 10 - bounce * 0.85, 'zurna', now);
+    drawMusician(CENTER_X - 96, CENTER_Y - 12 - bounce, 'davul', now);
+    drawMusician(CENTER_X + 96, CENTER_Y - 12 - bounce * 0.85, 'zurna', now);
+
+    // Zurnadan çıkan uçuşan müzik notaları
+    if (Math.random() < 0.06) {
+      particles.push({
+        type: 'note',
+        x: CENTER_X + 60 + (Math.random() - 0.5) * 30,
+        y: CENTER_Y - 45,
+        vx: (Math.random() - 0.5) * 35,
+        vy: -55 - Math.random() * 30,
+        size: 22 + Math.random() * 8,
+        color: Math.random() < 0.5 ? '#facc15' : '#38bdf8',
+        life: 1.0,
+        decay: 0.65
+      });
+    }
   }
 
   function drawFlame(x, y, w, h, color) {
@@ -1038,21 +1053,39 @@
       d.scale += (desiredScale - d.scale) * Math.min(1, dt * 6);
     }
 
-    // 2) El ele tutuşma çizgileri (aktif, yorgun ve savrulmamış komşular arasında)
+    // 2) Omuz hizasında kalkık eller & el ele tutuşma bağı (Halay zinciri)
     if (!inRaid && dancers.length >= 2) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 224, 178, 0.72)';
-      ctx.lineWidth = 6;
-      ctx.lineCap = 'round';
+      const armPump = Math.sin(beatTime * Math.PI * 2) * 8;
       for (let i = 0; i < dancers.length - 1; i++) {
         const a = dancers[i];
         const b = dancers[i + 1];
         if (a.leaving || b.leaving || a.tired || b.tired) continue;
-        if (Math.hypot(a.x - b.x, a.y - b.y) > 220) continue;
-        const midY = (a.y + b.y) / 2 - 4 + Math.sin(beatTime * Math.PI * 2 + i) * 6;
+        if (Math.hypot(a.x - b.x, a.y - b.y) > 250) continue;
+
+        const aHandX = a.x + (b.x > a.x ? 20 : -20) * (a.scale || 1);
+        const aHandY = a.y - 16 * (a.scale || 1) - armPump;
+        const bHandX = b.x + (a.x > b.x ? 20 : -20) * (b.scale || 1);
+        const bHandY = b.y - 16 * (b.scale || 1) - armPump;
+        const midX = (aHandX + bHandX) / 2;
+        const midY = (aHandY + bHandY) / 2 - 10;
+
+        // Beyaz gömlek kolu
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(a.x, a.y - 6);
-        ctx.quadraticCurveTo((a.x + b.x) / 2, midY, b.x, b.y - 6);
+        ctx.moveTo(a.x, a.y - 4);
+        ctx.quadraticCurveTo(midX, midY, b.x, b.y - 4);
+        ctx.stroke();
+
+        // Kenetlenen eller
+        ctx.fillStyle = '#fdba74';
+        ctx.strokeStyle = '#9a3412';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(midX, midY + 2, 6, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
       }
       ctx.restore();
@@ -1069,12 +1102,13 @@
     const knocked = now < d.knockedUntil;
     const goldBuff = now < (d.goldBuffUntil || 0);
     const isGlowing = now < (d.glowUntil || 0);
-    const s = d.scale || 1.0;
+    const s = (d.scale || 1.0) * 1.18; // Mobilde çok daha net ve canlı görünüm
 
-    // Ritim zıplaması & sağa-sola sallanma
+    // Ritim zıplaması, omuz titretmesi ve halay salınımı
     const activeDance = !d.tired && !knocked;
-    const stepBounce = activeDance ? Math.abs(Math.sin(beatTime * Math.PI + d.bobOffset)) * 14 : 0;
-    const sway = activeDance ? Math.sin(beatTime * Math.PI + d.bobOffset) * 0.08 : 0;
+    const stepBounce = activeDance ? Math.abs(Math.sin(beatTime * Math.PI + d.bobOffset)) * 16 : 0;
+    const sway = activeDance ? Math.sin(beatTime * Math.PI + d.bobOffset) * 0.11 : 0;
+    const legPhase = activeDance ? Math.sin(beatTime * Math.PI * 2 + d.bobOffset) : 0;
 
     ctx.save();
     ctx.translate(d.x, d.y - stepBounce);
@@ -1085,112 +1119,185 @@
       ctx.rotate(sway);
     }
 
-    // Gölge
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+    // Zemin gölgesi
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     ctx.beginPath();
-    ctx.ellipse(0, 36 + stepBounce * 0.4, 22, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 44 + stepBounce * 0.45, 25, 9, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Parlama veya Altın Yelek aurası
+    // Halay Başı / Altın Yelek / Beğeni ışık halesi
     if (d.isLeader || goldBuff || isGlowing) {
       ctx.save();
-      ctx.strokeStyle = d.isLeader ? '#facc15' : goldBuff ? '#fbbf24' : '#f472b6';
+      const auraColor = d.isLeader ? '#facc15' : goldBuff ? '#fbbf24' : '#f472b6';
+      ctx.strokeStyle = auraColor;
       ctx.lineWidth = d.isLeader ? 4 : 3;
-      ctx.shadowColor = ctx.strokeStyle;
-      ctx.shadowBlur = 18;
+      ctx.shadowColor = auraColor;
+      ctx.shadowBlur = 22;
       ctx.beginPath();
-      ctx.arc(0, -4, 34, 0, Math.PI * 2);
+      ctx.ellipse(0, 2, 34, 44, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Bacaklar (Ayak vurma animasyonu / yorgun çömelme)
-    const legLift = activeDance ? Math.sin(beatTime * Math.PI * 2 + d.bobOffset) * 7 : 0;
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 7;
-    ctx.lineCap = 'round';
-    if (d.tired) {
-      // Yere çömelmiş poz
-      ctx.beginPath();
-      ctx.moveTo(-8, 18);
-      ctx.lineTo(-14, 30);
-      ctx.moveTo(8, 18);
-      ctx.lineTo(14, 30);
-      ctx.stroke();
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(-8, 14);
-      ctx.lineTo(-10, 32 + Math.max(0, legLift));
-      ctx.moveTo(8, 14);
-      ctx.lineTo(10, 32 + Math.max(0, -legLift));
-      ctx.stroke();
-    }
+    // ---- ŞALVAR & YEMENİ AYAKKABILAR ----
+    const leftFootY = d.tired ? 34 : 38 - Math.max(0, legPhase) * 9;
+    const rightFootY = d.tired ? 34 : 38 - Math.max(0, -legPhase) * 9;
+    const leftFootX = d.tired ? -14 : -10 - Math.max(0, legPhase) * 4;
+    const rightFootX = d.tired ? 14 : 10 + Math.max(0, -legPhase) * 4;
 
-    // Yelek / Gövde (Şehir / Takım rengi veya Altın Yelek)
-    const vestColor = goldBuff ? '#f59e0b' : (d.faction?.primary || '#dc2626');
-    const trimColor = goldBuff ? '#fef08a' : (d.faction?.secondary || '#facc15');
-    ctx.fillStyle = vestColor;
+    // Koyu şalvar (bol paçalı yöresel pantolon)
+    ctx.fillStyle = '#1e1b2e';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(-16, -6, 32, 26, 8);
+    ctx.moveTo(-16, 16);
+    ctx.quadraticCurveTo(-20, 29, leftFootX - 4, leftFootY - 3);
+    ctx.lineTo(leftFootX + 6, leftFootY - 3);
+    ctx.quadraticCurveTo(0, 27, rightFootX - 6, rightFootY - 3);
+    ctx.lineTo(rightFootX + 4, rightFootY - 3);
+    ctx.quadraticCurveTo(20, 29, 16, 16);
+    ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = trimColor;
-    ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // Ağa Düğününde alkış kolları
+    // Kırmızı/altın yemeni ayakkabılar
+    ctx.fillStyle = '#b91c1c';
+    ctx.beginPath();
+    ctx.ellipse(leftFootX, leftFootY, 8, 4.5, -0.15, 0, Math.PI * 2);
+    ctx.ellipse(rightFootX, rightFootY, 8, 4.5, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ---- BEYAZ GÖMLEK & İŞLEMELİ CEPKEN YELEK ----
+    const vestColor = goldBuff ? '#f59e0b' : (d.faction?.primary || '#dc2626');
+    const trimColor = goldBuff ? '#fef08a' : (d.faction?.secondary || '#facc15');
+
+    // Beyaz gömlek omuzları ve gövdesi
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.roundRect(-20, -9, 40, 27, 10);
+    ctx.fill();
+
+    // Yöresel Yelek (Sol ve sağ kanat, ortası V yakalı işlemeli)
+    ctx.fillStyle = vestColor;
+    ctx.beginPath();
+    ctx.roundRect(-18, -9, 36, 26, 8);
+    ctx.fill();
+
+    // Ortadaki beyaz gömlek V yakası
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(-6, -9);
+    ctx.lineTo(6, -9);
+    ctx.lineTo(0, 8);
+    ctx.closePath();
+    ctx.fill();
+
+    // Yelek altın sırma kenar şeridi
+    ctx.strokeStyle = trimColor;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-18, -9, 36, 26, 8);
+    ctx.stroke();
+
+    // Bel Kuşağı (renkli yöresel kuşak)
+    ctx.fillStyle = trimColor;
+    ctx.beginPath();
+    ctx.roundRect(-18, 13, 36, 6.5, 3);
+    ctx.fill();
+
+    // Kollar (Ağa düğününde alkış, normalde kalkık halay kolları)
+    const armLift = activeDance ? Math.sin(beatTime * Math.PI * 2 + d.bobOffset) * 5 : 0;
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = 'round';
     if (inAgaClap && !d.isLeader && !knocked) {
-      const clap = Math.abs(Math.sin(now * 0.018 + d.bobOffset)) * 8;
-      ctx.strokeStyle = '#fed7aa';
-      ctx.lineWidth = 5;
+      const clap = Math.abs(Math.sin(now * 0.018 + d.bobOffset)) * 9;
       ctx.beginPath();
-      ctx.moveTo(-16, 0);
-      ctx.lineTo(-8 + clap, -10);
-      ctx.moveTo(16, 0);
-      ctx.lineTo(8 - clap, -10);
+      ctx.moveTo(-18, -2);
+      ctx.lineTo(-9 + clap, -12);
+      ctx.moveTo(18, -2);
+      ctx.lineTo(9 - clap, -12);
       ctx.stroke();
+    } else if (!d.tired) {
+      ctx.beginPath();
+      ctx.moveTo(-18, -3);
+      ctx.lineTo(-26, -15 - armLift);
+      ctx.moveTo(18, -3);
+      ctx.lineTo(26, -15 - armLift);
+      ctx.stroke();
+      // Eller
+      ctx.fillStyle = '#fdba74';
+      ctx.beginPath();
+      ctx.arc(-26, -15 - armLift, 4.5, 0, Math.PI * 2);
+      ctx.arc(26, -15 - armLift, 4.5, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // Kafa (TikTok Profil Fotoğrafı veya Baş Harf Avatarı)
-    const headY = d.tired ? -14 : -22;
+    // ---- KAFA (PROFİL FOTOĞRAFI / PARLAK BAŞ HARF AVATARI) ----
+    const headY = d.tired ? -16 : -27;
     drawAvatarCircle(
       0,
       headY,
-      20,
+      21,
       d.avatar,
       d.nickname,
       d.isLeader ? '#facc15' : trimColor,
-      d.isLeader ? 3.5 : 2.5
+      d.isLeader ? 4 : 2.8
     );
 
-    // Halay Başı Altın Taç & Işıklı Sallanan Mendil
+    // Halay Başı: Geleneksel Fes + Altın Taç + Işıklı İpek Mendil
     if (d.isLeader) {
-      // Altın Taç
-      ctx.fillStyle = '#facc15';
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 2;
+      // Kırmızı Fes
+      ctx.fillStyle = '#b91c1c';
       ctx.beginPath();
       ctx.moveTo(-14, headY - 19);
-      ctx.lineTo(-17, headY - 33);
-      ctx.lineTo(-6, headY - 25);
-      ctx.lineTo(0, headY - 37);
-      ctx.lineTo(6, headY - 25);
-      ctx.lineTo(17, headY - 33);
+      ctx.lineTo(-11, headY - 34);
+      ctx.lineTo(11, headY - 34);
       ctx.lineTo(14, headY - 19);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sallanan siyah püskül
+      const tassel = Math.sin(now * 0.014) * 5;
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, headY - 34);
+      ctx.quadraticCurveTo(14, headY - 30, 16 + tassel, headY - 17);
+      ctx.stroke();
+
+      // Altın Taç şeridi
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-15, headY - 18);
+      ctx.lineTo(-17, headY - 29);
+      ctx.lineTo(-6, headY - 23);
+      ctx.lineTo(0, headY - 33);
+      ctx.lineTo(6, headY - 23);
+      ctx.lineTo(17, headY - 29);
+      ctx.lineTo(15, headY - 18);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Dev Işıklı Mendil (sağ elde sallanır)
-      const wave = Math.sin(now * 0.015) * 14;
+      // Dev Işıklı İpek Mendil (sağ elde dalgalanır)
+      const w1 = Math.sin(now * 0.016) * 16;
+      const w2 = Math.cos(now * 0.016) * 12;
       ctx.save();
-      ctx.translate(22, -16);
-      ctx.shadowColor = '#fef08a';
-      ctx.shadowBlur = 18;
-      ctx.fillStyle = '#fef08a';
+      ctx.translate(26, -16 - armLift);
+      ctx.shadowColor = '#fde047';
+      ctx.shadowBlur = 24;
+      const mendilGrad = ctx.createLinearGradient(0, 0, 44, 18);
+      mendilGrad.addColorStop(0, '#ffffff');
+      mendilGrad.addColorStop(0.5, '#fef08a');
+      mendilGrad.addColorStop(1, '#f59e0b');
+      ctx.fillStyle = mendilGrad;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(22, -18 + wave, 34, 6 + wave);
-      ctx.quadraticCurveTo(14, 24 + wave * 0.5, 0, 8);
+      ctx.bezierCurveTo(16, -24 + w1, 38, -14 + w2, 48, 8 + w1);
+      ctx.bezierCurveTo(32, 24 + w2, 14, 20 + w1 * 0.4, 0, 6);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
@@ -1207,7 +1314,7 @@
     ctx.restore();
 
     // ---- Etiketler (Döndürülmemiş, net okunaklı) ----
-    const topY = d.y - stepBounce - 52 * s;
+    const topY = d.y - stepBounce - 56 * s;
 
     // Şehir / Takım Rozeti
     if (d.faction && d.faction.code) {
@@ -1233,7 +1340,7 @@
     ctx.save();
     ctx.font = d.isLeader ? '900 17px "Segoe UI", sans-serif' : '700 14px "Segoe UI", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(0,0,0,0.72)';
+    ctx.fillStyle = 'rgba(0,0,0,0.75)';
     const shortName = d.nickname.length > 12 ? d.nickname.slice(0, 11) + '…' : d.nickname;
     const nw = ctx.measureText(shortName).width + 12;
     ctx.beginPath();
@@ -1244,9 +1351,9 @@
     ctx.restore();
 
     // Enerji Barı (ayak altında)
-    const barW = 42;
-    const barY = d.y + 39 * s;
-    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    const barW = 44;
+    const barY = d.y + 45 * s;
+    ctx.fillStyle = 'rgba(0,0,0,0.68)';
     ctx.fillRect(d.x - barW / 2, barY, barW, 5);
     const pct = Math.max(0, Math.min(1, d.energy / 100));
     ctx.fillStyle = pct > 0.45 ? '#4ade80' : pct > 0.2 ? '#facc15' : '#ef4444';
@@ -1305,6 +1412,11 @@
         ctx.font = `${p.size}px sans-serif`;
         ctx.textAlign = 'center';
         ctx.fillText('❤️', p.x, p.y);
+      } else if (p.type === 'note') {
+        ctx.font = `900 ${p.size}px sans-serif`;
+        ctx.fillStyle = p.color;
+        ctx.textAlign = 'center';
+        ctx.fillText('🎵', p.x, p.y);
       } else if (p.type === 'money') {
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
