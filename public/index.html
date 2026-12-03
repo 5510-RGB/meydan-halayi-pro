@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meydan Halayı Pro — TikTok Live Interactive Engine</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- 1080x1920 Dikey Yayın Sahnesi (Ekrana otomatik sığar) -->
+  <div id="stage-wrapper">
+    <div id="stage">
+      <!-- 60 FPS HTML5 Canvas Motoru -->
+      <canvas id="halay-canvas" width="1080" height="1920"></canvas>
+
+      <!-- Zabıta Siren & Altın Ağa Işık Katmanı -->
+      <div id="fx-overlay"></div>
+
+      <!-- Ağa Düğünü Üst Altın Banner (Tier 4) -->
+      <div id="aga-banner" class="hidden">
+        <div class="aga-crown">👑</div>
+        <div class="aga-text" id="aga-banner-text">AĞA'NIN DÜĞÜNÜ</div>
+        <div class="aga-sub">ALTIN MEYDAN DEVRALINDI</div>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- ÜST BÖLGE (Y: 0 - 320px) — HUD & REKABET PANOSU                  -->
+      <!-- ================================================================ -->
+      <header id="hud-top">
+        <div class="hud-cards-row">
+          <!-- Sol Üst: Şehir / Takım Hakimiyeti -->
+          <section class="hud-panel panel-factions">
+            <div class="panel-header">
+              <span class="panel-title">🏆 MEYDANIN HAKİMİ</span>
+              <span class="player-counter" id="player-counter">0 / 65</span>
+            </div>
+            <div id="faction-list" class="leaderboard-list">
+              <div class="empty-slot">Sohbete <b>halay 63</b> veya <b>halay gs</b> yaz!</div>
+            </div>
+          </section>
+
+          <!-- Sağ Üst: Günün Ağaları (Top 3 Jeton Atanlar) -->
+          <section class="hud-panel panel-donors">
+            <div class="panel-header">
+              <span class="panel-title">👑 GÜNÜN AĞALARI</span>
+              <span class="live-pill" id="live-pill">DEMO</span>
+            </div>
+            <div id="donor-list" class="donor-list">
+              <div class="empty-slot">İlk hediyeyi at, tahta otur!</div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Orta Üst: Komutlar Barı -->
+        <div class="commands-bar">
+          <span class="cmd-chip">💬 <b>"halay"</b> yaz = Katıl</span>
+          <span class="cmd-sep">|</span>
+          <span class="cmd-chip">❤️ Çift Tıkla = Enerji Ver</span>
+          <span class="cmd-sep">|</span>
+          <span class="cmd-chip">🌹 Gül = Halay Başı Ol</span>
+          <span class="cmd-sep">|</span>
+          <span class="cmd-chip">🌌 Galaksi = Zabıta Baskını</span>
+        </div>
+      </header>
+
+      <!-- ORTA SAHNE ANONS KUTUSU (Taht Kavgası, Zabıta Baskını, Fever) -->
+      <div id="center-alert" class="hidden">
+        <div id="center-alert-badge">TAHT KAVGASI</div>
+        <div id="center-alert-text"></div>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- ALT BÖLGE (Y: 1550 - 1920px) — HEDEF BARI & CANLI EVENT TİCKER   -->
+      <!-- ================================================================ -->
+      <footer id="hud-bottom">
+        <!-- Topluluk Beğeni Hedef Barı -->
+        <div class="goal-box" id="goal-box">
+          <div class="goal-header">
+            <span class="goal-title" id="goal-title">🔥 5.000 Beğeniye Ulaşılınca ÇILGIN TEMPO (3X HIZ) Başlar!</span>
+            <span class="goal-count" id="goal-count">0 / 5.000 ❤️</span>
+          </div>
+          <div class="goal-track">
+            <div class="goal-fill" id="goal-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Canlı Olaylar Akışı -->
+        <div class="ticker-box">
+          <div class="ticker-label">⚡ CANLI AKIŞ</div>
+          <div id="ticker-list" class="ticker-list"></div>
+        </div>
+      </footer>
+
+      <!-- Ses Aç/Kapat Mini Butonu (Yayın başlatırken tıklayıp sesi aktif etmek için) -->
+      <button id="audio-toggle-btn" title="Sesi Aç / Kapat (M)">🔇 Ses Kapalı (Tıkla Aç)</button>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- GİZLİ GELİŞTİRİCİ SİMÜLATÖR PANELİ ([H] TUŞU İLE AÇILIR / KAPANIR)   -->
+  <!-- ==================================================================== -->
+  <aside id="sim-panel" class="hidden" aria-label="Geliştirici Simülatör Paneli">
+    <div class="sim-header">
+      <div>
+        <h2>🛠️ Meydan Halayı Kontrol Paneli</h2>
+        <p class="sim-hint">Kısayol: <b>H</b> Paneli Gizle/Göster • <b>M</b> Ses</p>
+      </div>
+      <button id="sim-close-btn" class="sim-icon-btn" title="Kapat (H)">✕</button>
+    </div>
+
+    <!-- Canlı TikTok Bağlantı Bölümü -->
+    <div class="sim-section">
+      <div class="sim-section-title">📡 TikTok Canlı Yayın Bağlantısı</div>
+      <div class="sim-row">
+        <input
+          type="text"
+          id="tiktok-username-input"
+          placeholder="@kullaniciadi (ör: meydanhalayi)"
+          autocomplete="off"
+        />
+        <button id="btn-tiktok-connect" class="btn-primary">Bağlan</button>
+        <button id="btn-tiktok-disconnect" class="btn-danger hidden">Kes</button>
+      </div>
+      <div id="tiktok-status-text" class="sim-status">Durum: Bağlı değil (Simülasyon Modu)</div>
+    </div>
+
+    <!-- Kalabalık & Beğeni Simülasyonu -->
+    <div class="sim-section">
+      <div class="sim-section-title">🕺 Kalabalık & Etkileşim Testi</div>
+      <div class="sim-row" style="margin-bottom: 8px;">
+        <select id="sim-faction-select">
+          <option value="">Rastgele Şehir / Takım</option>
+          <option value="gs">🦁 Galatasaray (GS)</option>
+          <option value="fb">🐤 Fenerbahçe (FB)</option>
+          <option value="bjk">🦅 Beşiktaş (BJK)</option>
+          <option value="ts">⚓ Trabzonspor (TS)</option>
+          <option value="63">🌶️ 63 Şanlıurfa</option>
+          <option value="23">🪘 23 Elazığ</option>
+          <option value="34">🌉 34 İstanbul</option>
+          <option value="06">🏛️ 06 Ankara</option>
+          <option value="21">🍉 21 Diyarbakır</option>
+          <option value="01">☀️ 01 Adana</option>
+          <option value="35">🌊 35 İzmir</option>
+          <option value="58">🐺 58 Sivas</option>
+        </select>
+      </div>
+      <div class="sim-grid">
+        <button id="btn-bot-1" class="btn-sim">➕ Bot Ekle (+1)</button>
+        <button id="btn-bot-20" class="btn-sim btn-highlight">👥 Toplu Bot Ekle (+20)</button>
+        <button id="btn-like-500" class="btn-sim btn-pink">❤️ Beğeni Yağmuru (+500)</button>
+        <button id="btn-rival-boost" class="btn-sim">⚔️ Yapay Rekabet (İST vs ANK)</button>
+      </div>
+    </div>
+
+    <!-- Hediye (Jeton) Kademe Simülasyonu -->
+    <div class="sim-section">
+      <div class="sim-section-title">🎁 Hediye (Monetization) Senaryoları</div>
+      <div class="sim-grid">
+        <button id="btn-tier-1" class="btn-sim btn-t1">🌹 Tier 1 Gül (Halay Başı)</button>
+        <button id="btn-tier-2" class="btn-sim btn-t2">💸 Tier 2 Para Yağmuru</button>
+        <button id="btn-tier-3" class="btn-sim btn-t3">🎆 Tier 3 Havai Fişek</button>
+        <button id="btn-tier-4" class="btn-sim btn-t4">🚨 Tier 4 Zabıta Baskını</button>
+      </div>
+      <div class="sim-row" style="margin-top: 8px;">
+        <button id="btn-mega-aga" class="btn-sim btn-gold" style="width: 100%;">🦁 Aslan (5.000 Jeton) — Ağa Düğünü & TTS</button>
+      </div>
+    </div>
+
+    <!-- Sistem & Ses Kontrolleri -->
+    <div class="sim-section sim-footer-actions">
+      <button id="btn-sim-audio" class="btn-sim">🔊 Davul-Zurna Sesi Aç</button>
+      <button id="btn-sim-clear" class="btn-danger">🧹 Meydanı Temizle</button>
+    </div>
+  </aside>
+
+  <!-- Scriptler -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/audio.js"></script>
+  <script src="/engine.js"></script>
+  <script src="/simulator.js"></script>
+</body>
+</html>

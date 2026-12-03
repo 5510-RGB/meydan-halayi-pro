@@ -1,0 +1,733 @@
+/* ============================================================================
+   Meydan Halayı Pro — 1080x1920 Yüksek Kontrastlı Dikey Yayın HUD Tasarımı
+   ============================================================================ */
+
+:root {
+  --bg-dark: #0b0714;
+  --panel-bg: rgba(15, 10, 28, 0.78);
+  --panel-border: rgba(255, 215, 90, 0.38);
+  --gold: #ffd447;
+  --gold-deep: #f59e0b;
+  --crimson: #ef4444;
+  --pink: #ec4899;
+  --cyan: #22d3ee;
+  --text-main: #ffffff;
+  --text-muted: #cbd5e1;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: #05030a;
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  color: var(--text-main);
+  overflow: hidden;
+}
+
+/* 1080x1920 Sahneyi herhangi bir pencereye kusursuz sığdırır */
+#stage-wrapper {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #1a0f2e 0%, #05030a 75%);
+}
+
+#stage {
+  position: relative;
+  width: 1080px;
+  height: 1920px;
+  overflow: hidden;
+  background: var(--bg-dark);
+  box-shadow: 0 0 80px rgba(0, 0, 0, 0.9);
+  transform-origin: center center;
+}
+
+#halay-canvas {
+  position: absolute;
+  inset: 0;
+  width: 1080px;
+  height: 1920px;
+  display: block;
+}
+
+/* Zabıta Siren & Altın Ağa Işık Katmanı */
+#fx-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  transition: background 0.4s ease;
+}
+
+#fx-overlay.siren-active {
+  animation: sirenFlash 0.35s infinite alternate;
+}
+
+#fx-overlay.aga-gold-active {
+  background: radial-gradient(circle at 50% 45%, rgba(255, 215, 0, 0.08) 0%, rgba(245, 158, 11, 0.28) 100%);
+  box-shadow: inset 0 0 110px rgba(255, 212, 71, 0.55);
+}
+
+@keyframes sirenFlash {
+  0% {
+    box-shadow: inset 0 0 140px rgba(239, 68, 68, 0.78);
+    background: rgba(239, 68, 68, 0.12);
+  }
+  100% {
+    box-shadow: inset 0 0 140px rgba(37, 99, 235, 0.78);
+    background: rgba(37, 99, 235, 0.12);
+  }
+}
+
+/* Ağa Düğünü Üst Altın Banner */
+#aga-banner {
+  position: absolute;
+  top: 295px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  width: 960px;
+  padding: 16px 32px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #78350f 0%, #f59e0b 40%, #fef08a 50%, #d97706 75%, #78350f 100%);
+  border: 4px solid #fffbeb;
+  box-shadow: 0 12px 45px rgba(245, 158, 11, 0.75);
+  text-align: center;
+  animation: bannerPulse 1.4s ease-in-out infinite alternate;
+}
+
+#aga-banner .aga-crown {
+  font-size: 40px;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+#aga-banner .aga-text {
+  font-size: 38px;
+  font-weight: 900;
+  color: #1f1103;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.65);
+}
+
+#aga-banner .aga-sub {
+  font-size: 18px;
+  font-weight: 800;
+  color: #451a03;
+  letter-spacing: 3px;
+  margin-top: 2px;
+}
+
+@keyframes bannerPulse {
+  from { transform: translateX(-50%) scale(1); }
+  to { transform: translateX(-50%) scale(1.03); }
+}
+
+/* ============================================================================
+   ÜST BÖLGE (Y: 0 - 320px) — HUD & REKABET PANOSU
+   ============================================================================ */
+
+#hud-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1080px;
+  height: 320px;
+  padding: 20px 24px 12px;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgba(8, 4, 18, 0.92) 0%, rgba(8, 4, 18, 0.55) 75%, rgba(8, 4, 18, 0) 100%);
+  pointer-events: none;
+}
+
+.hud-cards-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.hud-panel {
+  background: var(--panel-bg);
+  border: 2px solid var(--panel-border);
+  border-radius: 20px;
+  padding: 14px 16px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  min-height: 210px;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.panel-title {
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  color: var(--gold);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+}
+
+.player-counter {
+  font-size: 18px;
+  font-weight: 800;
+  color: #fde68a;
+  background: rgba(255, 212, 71, 0.15);
+  border: 1px solid rgba(255, 212, 71, 0.4);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.live-pill {
+  font-size: 15px;
+  font-weight: 900;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: #334155;
+  color: #e2e8f0;
+  letter-spacing: 1px;
+}
+
+.live-pill.is-live {
+  background: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(220, 38, 38, 0.85);
+}
+
+/* Şehir / Takım Hakimiyeti */
+.leaderboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.faction-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.faction-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.faction-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.faction-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.faction-score {
+  color: var(--gold);
+  font-weight: 900;
+}
+
+.faction-bar-track {
+  width: 100%;
+  height: 11px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.faction-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+/* Günün Ağaları */
+.donor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.donor-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(255, 212, 71, 0.08);
+  border: 1px solid rgba(255, 212, 71, 0.25);
+  border-radius: 14px;
+  padding: 6px 10px;
+}
+
+.donor-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2.5px solid var(--gold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 17px;
+  color: #fff;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #f59e0b, #dc2626);
+}
+
+.donor-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.donor-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.donor-name {
+  font-size: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.donor-coins {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--gold);
+}
+
+.empty-slot {
+  font-size: 17px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 28px 8px;
+  line-height: 1.4;
+}
+
+/* Komutlar Barı */
+.commands-bar {
+  background: rgba(15, 10, 28, 0.88);
+  border: 2px solid rgba(255, 212, 71, 0.55);
+  border-radius: 16px;
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 700;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+
+.commands-bar b {
+  color: var(--gold);
+}
+
+.cmd-sep {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+/* ============================================================================
+   ORTA SAHNE ANONS KUTUSU
+   ============================================================================ */
+
+#center-alert {
+  position: absolute;
+  top: 415px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  width: 900px;
+  padding: 22px 32px;
+  border-radius: 24px;
+  text-align: center;
+  background: rgba(15, 7, 30, 0.92);
+  border: 3px solid var(--gold);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.8), 0 0 35px rgba(255, 212, 71, 0.45);
+  pointer-events: none;
+  animation: popAlert 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+#center-alert.alert-raid {
+  background: linear-gradient(135deg, rgba(185, 28, 28, 0.95), rgba(30, 58, 138, 0.95));
+  border-color: #ffffff;
+  box-shadow: 0 0 60px rgba(239, 68, 68, 0.9);
+}
+
+#center-alert.alert-fever {
+  background: linear-gradient(135deg, rgba(217, 119, 6, 0.95), rgba(220, 38, 38, 0.95));
+  border-color: #fef08a;
+}
+
+#center-alert-badge {
+  display: inline-block;
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  padding: 4px 16px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1f1103;
+  margin-bottom: 10px;
+  text-transform: uppercase;
+}
+
+#center-alert-text {
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.25;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.8);
+}
+
+@keyframes popAlert {
+  from { opacity: 0; transform: translateX(-50%) scale(0.75); }
+  to { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+
+/* ============================================================================
+   ALT BÖLGE (Y: 1550 - 1920px) — HEDEF BARI & CANLI EVENT TİCKER
+   ============================================================================ */
+
+#hud-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1080px;
+  height: 350px;
+  padding: 16px 24px 24px;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 14px;
+  background: linear-gradient(0deg, rgba(8, 4, 18, 0.95) 0%, rgba(8, 4, 18, 0.72) 70%, rgba(8, 4, 18, 0) 100%);
+  pointer-events: none;
+}
+
+.goal-box {
+  background: var(--panel-bg);
+  border: 2px solid rgba(236, 72, 153, 0.6);
+  border-radius: 20px;
+  padding: 14px 20px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+}
+
+.goal-box.fever-mode {
+  border-color: var(--gold);
+  box-shadow: 0 0 35px rgba(245, 158, 11, 0.75);
+}
+
+.goal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.goal-title {
+  font-size: 21px;
+  font-weight: 900;
+  color: #fef08a;
+}
+
+.goal-count {
+  font-size: 21px;
+  font-weight: 900;
+  color: #f472b6;
+}
+
+.goal-track {
+  width: 100%;
+  height: 24px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.goal-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ec4899 0%, #f97316 50%, #facc15 100%);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+  box-shadow: 0 0 18px rgba(249, 115, 22, 0.8);
+}
+
+/* Canlı Event Ticker */
+.ticker-box {
+  background: var(--panel-bg);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: 20px;
+  padding: 12px 18px;
+  height: 185px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ticker-label {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--cyan);
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+
+.ticker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow: hidden;
+}
+
+.ticker-item {
+  font-size: 19px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: slideInTicker 0.25s ease-out;
+}
+
+.ticker-item.tier1 { background: rgba(236, 72, 153, 0.22); border-left: 4px solid #f472b6; }
+.ticker-item.tier2 { background: rgba(34, 197, 94, 0.22); border-left: 4px solid #4ade80; }
+.ticker-item.tier3 { background: rgba(56, 189, 248, 0.22); border-left: 4px solid #38bdf8; }
+.ticker-item.tier4 { background: rgba(239, 68, 68, 0.30); border-left: 4px solid #facc15; color: #fef08a; }
+.ticker-item.fever { background: rgba(245, 158, 11, 0.28); border-left: 4px solid #f59e0b; color: #fef08a; }
+
+@keyframes slideInTicker {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Ses Aç/Kapat Mini Butonu */
+#audio-toggle-btn {
+  position: absolute;
+  bottom: 18px;
+  right: 24px;
+  z-index: 25;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 212, 71, 0.45);
+  background: rgba(15, 10, 28, 0.85);
+  color: #fef08a;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0.82;
+  transition: opacity 0.2s ease, transform 0.15s ease;
+}
+
+#audio-toggle-btn:hover {
+  opacity: 1;
+  transform: scale(1.04);
+}
+
+#audio-toggle-btn.audio-on {
+  opacity: 0.35;
+}
+
+#audio-toggle-btn.audio-on:hover {
+  opacity: 1;
+}
+
+/* ============================================================================
+   GİZLİ GELİŞTİRİCİ SİMÜLATÖR PANELİ ([H] TUŞU)
+   ============================================================================ */
+
+.hidden {
+  display: none !important;
+}
+
+#sim-panel {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  width: 390px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  z-index: 9999;
+  background: rgba(13, 10, 24, 0.95);
+  border: 1px solid rgba(255, 212, 71, 0.45);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(12px);
+  color: #f8fafc;
+}
+
+.sim-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.sim-header h2 {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--gold);
+}
+
+.sim-hint {
+  font-size: 12px;
+  color: #94a3b8;
+  margin-top: 3px;
+}
+
+.sim-icon-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  color: #fff;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.sim-icon-btn:hover {
+  background: rgba(239, 68, 68, 0.6);
+}
+
+.sim-section {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sim-section:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.sim-section-title {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: #cbd5e1;
+  margin-bottom: 8px;
+}
+
+.sim-row {
+  display: flex;
+  gap: 8px;
+}
+
+#tiktok-username-input,
+#sim-faction-select {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  padding: 9px 11px;
+  color: #fff;
+  font-size: 13px;
+  outline: none;
+}
+
+#sim-faction-select option {
+  background: #130e24;
+  color: #fff;
+}
+
+#tiktok-username-input:focus {
+  border-color: var(--gold);
+}
+
+.sim-status {
+  margin-top: 7px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.sim-status.ok { color: #4ade80; }
+.sim-status.err { color: #f87171; }
+
+.sim-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn-primary,
+.btn-danger,
+.btn-sim {
+  border: none;
+  border-radius: 10px;
+  padding: 10px 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  color: #fff;
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.btn-primary:hover,
+.btn-danger:hover,
+.btn-sim:hover {
+  filter: brightness(1.12);
+}
+
+.btn-primary:active,
+.btn-danger:active,
+.btn-sim:active {
+  transform: scale(0.97);
+}
+
+.btn-primary { background: linear-gradient(135deg, #16a34a, #15803d); }
+.btn-danger { background: linear-gradient(135deg, #dc2626, #991b1b); }
+.btn-sim { background: #1e293b; border: 1px solid rgba(255, 255, 255, 0.14); }
+.btn-highlight { background: linear-gradient(135deg, #4f46e5, #7c3aed); }
+.btn-pink { background: linear-gradient(135deg, #db2777, #e11d48); }
+.btn-t1 { background: linear-gradient(135deg, #be185d, #ec4899); }
+.btn-t2 { background: linear-gradient(135deg, #059669, #10b981); }
+.btn-t3 { background: linear-gradient(135deg, #0284c7, #6366f1); }
+.btn-t4 { background: linear-gradient(135deg, #b91c1c, #1d4ed8); }
+.btn-gold { background: linear-gradient(135deg, #b45309, #f59e0b); color: #1c1002; }
+
+.sim-footer-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
