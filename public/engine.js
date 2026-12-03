@@ -14,11 +14,20 @@
   const canvas = document.getElementById('halay-canvas');
   const ctx = canvas.getContext('2d');
 
-  // Responsive sahne ölçeklendirme (1080x1920 -> mevcut pencereye tam sığar)
+  // Responsive sahne ölçeklendirme (1080x1920 -> her çözünürlükte kırpmasız tam ekran)
   const stageEl = document.getElementById('stage');
   function fitStage() {
-    const scale = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
-    stageEl.style.transform = `scale(${scale})`;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const sx = vw / STAGE_W;
+    const sy = vh / STAGE_H;
+
+    if (vh >= vw && Math.abs(sx - sy) / Math.max(sx, sy) < 0.18) {
+      stageEl.style.transform = `translate(-50%, -50%) scale(${sx}, ${sy})`;
+    } else {
+      const s = Math.min(sx, sy);
+      stageEl.style.transform = `translate(-50%, -50%) scale(${s})`;
+    }
   }
   window.addEventListener('resize', fitStage);
   fitStage();
