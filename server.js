@@ -540,52 +540,99 @@ async function connectToTikTok(rawUsername) {
     });
     tiktokClient = client;
 
+    // tiktok-live-connector v1 (flat) ve v2 (data.user / data.giftDetails) uyumlu veri çıkarıcılar
+    function extractUser(data) {
+      const u = data?.user || data || {};
+      const userId = String(u.userId || u.uniqueId || data?.userId || data?.uniqueId || `u_${Date.now()}`);
+      const nickname = u.nickname || u.uniqueId || data?.nickname || data?.uniqueId || 'Misafir';
+      const avatar =
+        u.profilePicture?.url?.[0] ||
+        u.profilePicture?.urls?.[0] ||
+        u.avatarThumb?.url?.[0] ||
+        data?.profilePictureUrl ||
+        '';
+      return { userId, nickname, avatar };
+    }
+
+    function extractGift(data) {
+      const details = data?.giftDetails || data?.extendedGiftInfo || {};
+      const giftName =
+        details.giftName ||
+        details.name ||
+        data?.giftName ||
+        'Hediye';
+      const diamondCount = Number(
+        details.diamondCount ??
+        details.diamond_count ??
+        data?.diamondCount ??
+        1
+      ) || 1;
+      const giftType = Number(
+        details.giftType ??
+        data?.giftType ??
+        data?.gift?.gift_type ??
+        0
+      );
+      const repeatCount = Number(data?.repeatCount || 1) || 1;
+      const repeatEnd = Boolean(data?.repeatEnd);
+      return { giftName, diamondCount, giftType, repeatCount, repeatEnd };
+    }
+
     client.on('chat', (data) => {
+      const user = extractUser(data);
+      const comment = data?.comment || '';
+      console.log(`[TikTok Chat] ${user.nickname}: ${comment}`);
       handleChatMessage({
-        userId: data.userId || data.uniqueId,
-        nickname: data.nickname || data.uniqueId,
-        avatar: data.profilePictureUrl || '',
-        comment: data.comment || ''
+        userId: user.userId,
+        nickname: user.nickname,
+        avatar: user.avatar,
+        comment
       });
     });
 
     client.on('like', (data) => {
+      const user = extractUser(data);
       handleLikeEvent({
-        userId: data.userId || data.uniqueId,
-        nickname: data.nickname || data.uniqueId,
-        avatar: data.profilePictureUrl || '',
-        likeCount: data.likeCount || 1
+        userId: user.userId,
+        nickname: user.nickname,
+        avatar: user.avatar,
+        likeCount: Number(data?.likeCount || 1) || 1
       });
     });
 
     client.on('gift', (data) => {
-      // Streakable (ardışık) hediyelerde sadece seri bitince işle; 1'lik veya seri dışı hediyeleri anında işle
-      if (data.giftType === 1 && !data.repeatEnd) {
+      const gift = extractGift(data);
+      // Streakable (ardışık) hediyelerde sadece seri bitince işle; seri dışı hediyeleri anında işle
+      if (gift.giftType === 1 && !gift.repeatEnd) {
         return;
       }
+      const user = extractUser(data);
+      console.log(`[TikTok Gift] ${user.nickname}: ${gift.giftName} x${gift.repeatCount} (${gift.diamondCount}💎)`);
       handleGiftEvent({
-        userId: data.userId || data.uniqueId,
-        nickname: data.nickname || data.uniqueId,
-        avatar: data.profilePictureUrl || '',
-        giftName: data.giftName || 'Hediye',
-        diamondCount: data.diamondCount || 1,
-        repeatCount: data.repeatCount || 1
+        userId: user.userId,
+        nickname: user.nickname,
+        avatar: user.avatar,
+        giftName: gift.giftName,
+        diamondCount: gift.diamondCount,
+        repeatCount: gift.repeatCount
       });
     });
 
     client.on('follow', (data) => {
-      pushTicker(`⭐ ${data.nickname || data.uniqueId} yayını takip etti!`, 'follow');
+      const user = extractUser(data);
+      pushTicker(`⭐ ${user.nickname} yayını takip etti!`, 'follow');
       ensurePlayerJoined({
-        userId: data.userId || data.uniqueId,
-        nickname: data.nickname || data.uniqueId,
-        avatar: data.profilePictureUrl || '',
+        userId: user.userId,
+        nickname: user.nickname,
+        avatar: user.avatar,
         faction: DEFAULT_FACTION,
         silent: true
       });
     });
 
     client.on('share', (data) => {
-      pushTicker(`📢 ${data.nickname || data.uniqueId} yayını paylaştı!`, 'share');
+      const user = extractUser(data);
+      pushTicker(`📢 ${user.nickname} yayını paylaştı!`, 'share');
     });
 
     client.on('roomUser', (data) => {

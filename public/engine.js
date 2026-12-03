@@ -1051,53 +1051,28 @@
     const inRaid = now < zabitaRaidUntil;
     const inAgaClap = agaMode && now < agaMode.until;
 
-    // 1) GERÇEK OMUZ OMUZA HALAY FORMASYONU (Yarım Ay / Kavisli Halay Zinciri + Senkronize Adımlar)
+    // 1) ÇEMBER ETRAFINDA DÖNEN GERÇEK HALAY FORMASYONU (Perspektifli 3D Derinlik + Senkronize Adımlar)
     const ringDancers = dancers.filter((d) => !d.isLeader && !d.leaving);
-    const ringCount = ringDancers.length;
+    const ringCount = Math.max(1, ringDancers.length);
 
-    // 4 vuruşluk gerçek Anadolu Halay koreografisi (herkes hep birlikte sağa-sola-çök-zıpla!)
+    // 4 vuruşluk senkronize halay adım ritmi (çemberde ilerlerken çök-kalk & omuz titretme)
     const cycle = beatTime % 4;
-    let groupShiftX = 0;
-    let groupShiftY = 0;
     let groupDip = 0;
     let groupSway = 0;
-
     if (cycle < 1) {
-      // 1. Vuruş: Sağa adım
-      const t = cycle;
-      groupShiftX = Math.sin(t * Math.PI * 0.5) * 34;
-      groupSway = 0.055 * Math.sin(t * Math.PI);
+      groupSway = 0.06 * Math.sin(cycle * Math.PI);
     } else if (cycle < 2) {
-      // 2. Vuruş: Çök-kalk & omuz titretme
       const t = cycle - 1;
-      groupShiftX = 34;
       groupDip = Math.sin(t * Math.PI) * 14;
-      groupShiftY = groupDip * 0.5;
-      groupSway = Math.sin(t * Math.PI * 4) * 0.04; // hızlı omuz titretme!
+      groupSway = Math.sin(t * Math.PI * 4) * 0.045; // hızlı omuz titretme
     } else if (cycle < 3) {
-      // 3. Vuruş: Sola geri dönüş
-      const t = cycle - 2;
-      groupShiftX = 34 - t * 68;
-      groupSway = -0.055 * Math.sin(t * Math.PI);
+      groupSway = -0.06 * Math.sin((cycle - 2) * Math.PI);
     } else {
-      // 4. Vuruş: Ortaya toplan & güçlü ayak vuruşu
-      const t = cycle - 3;
-      groupShiftX = -34 + t * 34;
-      groupShiftY = -Math.sin(t * Math.PI) * 18; // hep birlikte zıplama!
-      groupSway = 0;
+      groupDip = -Math.sin((cycle - 3) * Math.PI) * 10; // zıplama
     }
 
-    // Dış halaycıları omuz omuza, elleri gerçekten birbirine değecek şekilde kavisli sıralara diz
-    const ROW_CAPACITIES = [9, 12, 14, 15, 15];
-    const rowAssignments = [];
-    let assigned = 0;
-    for (let r = 0; r < ROW_CAPACITIES.length && assigned < ringCount; r++) {
-      const take = Math.min(ROW_CAPACITIES[r], ringCount - assigned);
-      for (let slot = 0; slot < take; slot++) {
-        rowAssignments.push({ row: r, slot, countInRow: take });
-      }
-      assigned += take;
-    }
+    // Çemberde adım adım ilerleme ivmesi (halay ritmine göre akıcı dönüş)
+    const stepPulseAngle = Math.sin(beatTime * Math.PI * 2) * 0.035;
 
     let ringIdx = 0;
     for (let i = dancers.length - 1; i >= 0; i--) {
@@ -1123,51 +1098,40 @@
         continue;
       }
 
-      // En çok hediye atan HALAY BAŞI meydanın tam önünde-ortasında altın podyumda!
+      // En çok hediye atan HALAY BAŞI meydanın ortasındaki altın podyumda!
       if (d.isLeader || (inRaid && d.userId === zabitaVipId)) {
-        const tx = CENTER_X + groupShiftX * 0.85;
-        const ty = CENTER_Y + 135 + groupShiftY * 0.4;
-        d.x += (tx - d.x) * Math.min(1, dt * 7);
-        d.y += (ty - d.y) * Math.min(1, dt * 7);
-        const targetLeaderScale = inRaid && d.userId === zabitaVipId ? 1.55 : 1.38;
+        const tx = CENTER_X + Math.sin(beatTime * Math.PI * 0.5) * 28;
+        const ty = CENTER_Y + 115;
+        d.x += (tx - d.x) * Math.min(1, dt * 6);
+        d.y += (ty - d.y) * Math.min(1, dt * 6);
+        const targetLeaderScale = inRaid && d.userId === zabitaVipId ? 1.55 : 1.35;
         d.scale += (targetLeaderScale - d.scale) * Math.min(1, dt * 6);
         d.groupSway = groupSway;
         d.groupDip = groupDip;
         continue;
       }
 
-      // Omuz omuza, elleri birbirine değen kavisli halay yayları (çubuk yok, gerçek dizilim!)
-      const info = rowAssignments[ringIdx] || { row: 0, slot: 0, countInRow: 1 };
+      // Çember etrafında dönen halay yörüngesi (kalabalığa göre akıllı genişleme + 3D perspektif)
+      const dynamicRx = Math.min(ORBIT_RX + 25, Math.max(245, 195 + ringCount * 10));
+      const dynamicRy = Math.min(ORBIT_RY + 15, Math.max(230, 185 + ringCount * 9));
+      const angleStep = (Math.PI * 2) / ringCount;
+      const angle = orbitPhase + stepPulseAngle - ringIdx * angleStep;
+
+      // 24+ kişi olunca iç-dış çift dönen halay çemberi
+      const ringFactor = ringCount > 24 && ringIdx % 2 === 1 ? 0.78 : 1.0;
+      const tx = CENTER_X + Math.cos(angle) * dynamicRx * ringFactor;
+      const ty = CENTER_Y + 35 + Math.sin(angle) * dynamicRy * ringFactor;
       ringIdx++;
 
-      // Her karakter arası ~88px -> kalkık kolları gerçek hayattaki gibi el ele temas eder!
-      const spacingX = info.countInRow > 9 ? 76 : 88;
-      const offsetFromCenter = info.slot - (info.countInRow - 1) / 2;
-      const normPos = info.countInRow > 1 ? offsetFromCenter / ((info.countInRow - 1) / 2) : 0;
-
-      // 1. sıra ön-alt yarım ay (Y: ~1220), 2. sıra arka-üst yay (Y: ~760), 3+ sıralar dışa doğru
-      let baseY = CENTER_Y + 265;
-      let arcCurve = -75; // uçlar hafif yukarı kıvrılsın (gerçek yarım ay halay!)
-      if (info.row === 1) {
-        baseY = CENTER_Y - 145;
-        arcCurve = 65;
-      } else if (info.row === 2) {
-        baseY = CENTER_Y + 395;
-        arcCurve = -60;
-      } else if (info.row >= 3) {
-        baseY = CENTER_Y - 265 - (info.row - 3) * 85;
-        arcCurve = 55;
-      }
-
-      const tx = CENTER_X + offsetFromCenter * spacingX + groupShiftX;
-      const ty = baseY + (normPos * normPos) * arcCurve + groupShiftY;
-
-      d.x += (tx - d.x) * Math.min(1, dt * 7.5);
-      d.y += (ty - d.y) * Math.min(1, dt * 7.5);
+      d.x += (tx - d.x) * Math.min(1, dt * 6.5);
+      d.y += (ty - d.y) * Math.min(1, dt * 6.5);
       d.groupSway = groupSway;
       d.groupDip = groupDip;
 
-      const desiredScale = info.row === 0 ? 1.04 : (info.row === 1 ? 0.94 : 0.86);
+      // Perspektif derinliği: öndekiler biraz daha büyük, arkadakiler biraz daha küçük
+      const depthScale = 0.86 + ((Math.sin(angle) + 1) / 2) * 0.24;
+      const crowdAdjust = ringCount > 36 ? 0.85 : 1.0;
+      const desiredScale = depthScale * crowdAdjust;
       d.scale += (desiredScale - d.scale) * Math.min(1, dt * 6);
     }
 
