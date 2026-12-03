@@ -443,8 +443,16 @@ setInterval(() => {
     }
 
     // 90 saniye boyunca etkileşim olmayan pasif karakter el sallayarak ayrılır
+    // (Meydanda en az 8 kişi kalacak şekilde başlangıç botlarını korur)
     if (now - p.lastActiveAt >= PASSIVE_TIMEOUT_MS && id !== halayBasiId) {
-      leavingIds.push(id);
+      if (!p.isBot || players.size > 8) {
+        leavingIds.push(id);
+      } else {
+        // Kalabalık düşükken bot enerjisini tazeleyip halaya devam etsin
+        p.lastActiveAt = now;
+        p.energy = 100;
+        p.tired = false;
+      }
     }
   }
 

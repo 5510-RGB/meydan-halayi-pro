@@ -58,12 +58,26 @@
       compressor.release.value = 0.15;
 
       masterGain = audioCtx.createGain();
-      masterGain.gain.value = 0.52;
+      masterGain.gain.value = 0.58;
       masterGain.connect(compressor);
       compressor.connect(audioCtx.destination);
+
+      audioCtx.onstatechange = () => {
+        if (audioCtx && audioCtx.state === 'running' && isEnabled) {
+          nextStepTime = audioCtx.currentTime + 0.04;
+          startDrone();
+        }
+        updateButtons();
+      };
     }
     if (audioCtx.state === 'suspended') {
-      audioCtx.resume().catch(() => {});
+      audioCtx.resume().then(() => {
+        if (isEnabled) {
+          nextStepTime = audioCtx.currentTime + 0.04;
+          startDrone();
+        }
+        updateButtons();
+      }).catch(() => {});
     }
     return true;
   }
@@ -255,8 +269,12 @@
   }
 
   function toggleAudio() {
-    if (isEnabled) stopMusic();
-    else startMusic();
+    const actuallyRunning = isEnabled && audioCtx && audioCtx.state === 'running';
+    if (actuallyRunning) {
+      stopMusic();
+    } else {
+      startMusic();
+    }
     return isEnabled;
   }
 
@@ -475,15 +493,13 @@
   window.addEventListener('load', tryAutoStart);
 
   function unlockOnGesture() {
-    if (audioCtx && audioCtx.state === 'suspended') {
-      audioCtx.resume().then(() => {
-        if (!isEnabled) startMusic();
-        updateButtons();
-      }).catch(() => {});
-    } else if (!isEnabled) {
+    if (!audioCtx || audioCtx.state !== 'running') {
       startMusic();
+    } else {
+      window.removeEventListener('pointerdown', unlockOnGesture);
+      window.removeEventListener('keydown', unlockOnGesture);
     }
   }
-  window.addEventListener('pointerdown', unlockOnGesture, { once: true });
-  window.addEventListener('keydown', unlockOnGesture, { once: true });
+  window.addEventListener('pointerdown', unlockOnGesture);
+  window.addEventListener('keydown', unlockOnGesture);
 })();
