@@ -24,6 +24,32 @@
   const btnMegaAga = document.getElementById('btn-mega-aga');
   const btnSimAudio = document.getElementById('btn-sim-audio');
   const btnSimClear = document.getElementById('btn-sim-clear');
+  const musicStyleSelect = document.getElementById('sim-music-style');
+  const mp3Input = document.getElementById('sim-mp3-input');
+  const mp3ClearBtn = document.getElementById('btn-mp3-clear');
+
+  if (musicStyleSelect) {
+    musicStyleSelect.addEventListener('change', () => {
+      if (window.HalayAudio) {
+        window.HalayAudio.setStyle(musicStyleSelect.value, musicStyleSelect.value !== 'auto');
+      }
+    });
+  }
+
+  if (mp3Input) {
+    mp3Input.addEventListener('change', () => {
+      if (window.HalayAudio && mp3Input.files && mp3Input.files.length > 0) {
+        window.HalayAudio.loadCustomFiles(mp3Input.files);
+      }
+    });
+  }
+
+  if (mp3ClearBtn) {
+    mp3ClearBtn.addEventListener('click', () => {
+      if (mp3Input) mp3Input.value = '';
+      if (window.HalayAudio) window.HalayAudio.clearCustomPlaylist();
+    });
+  }
 
   function togglePanel() {
     panel.classList.toggle('hidden');

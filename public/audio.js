@@ -1,6 +1,7 @@
 /**
- * Meydan Halayı Pro — Zengin Prosedürel Davul-Zurna Sentezleyici & Efekt Motoru
- * Telif hakkı riski %0 — TikTok LIVE Studio Browser Source'ta otomatik başlar.
+ * Meydan Halayı Pro — Otantik Anadolu & Doğu Halay Müzik Motoru
+ * 4 Yöresel Halay Tarzı (Şewko, Reyhani, Cıda, Şemame) + Davul + Zurna + Erbane/Def + Bağlama
+ * + Kendi MP3 Halay Listeni Yükleme Desteği ([H] Panelinden)
  */
 
 (function () {
@@ -11,37 +12,146 @@
   let isEnabled = false;
   let tempoMultiplier = 1.0;
   let stepIndex = 0;
+  let barCount = 0;
   let nextStepTime = 0;
   let schedulerTimer = null;
 
-  // Anadolu Halay / Hicaz Makamı (D karar — parlak ve enerjik)
-  const SCALE = [
-    293.66, // 0: D4
-    311.13, // 1: Eb4
-    369.99, // 2: F#4
-    392.00, // 3: G4
-    440.00, // 4: A4
-    466.16, // 5: Bb4
-    554.37, // 6: C#5
-    587.33, // 7: D5
-    622.25, // 8: Eb5
-    739.99, // 9: F#5
-    783.99  // 10: G5
-  ];
+  // Özel MP3 çalma listesi (Kullanıcı kendi MP3'lerini yüklerse otomatik bu çalar)
+  let customPlaylist = []; // [{ name, url }]
+  let customTrackIdx = 0;
+  let customAudioEl = null;
+  let useCustomPlaylist = false;
 
-  // 32 adımlık coşkulu halay zurna ezgisi (-1 = nefes/sus)
-  const ZURNA_PATTERN = [
-    7, 7, 8, 7, 6, 7, 8, 7,
-    6, 5, 4, 5, 6, 7, 4, -1,
-    7, 8, 9, 10, 9, 8, 7, 6,
-    7, 6, 5, 4, 5, 4, 3, -1
-  ];
+  // ============================================================================
+  // 4 FARKLI OTANTİK HALAY TARZI (ŞEWKO, REYHANİ, CIDA, ŞEMAME)
+  // ============================================================================
 
-  // Otantik 2/4 Halay Davul Ritmi (D = Güçlü Düm, d = Yumuşak Düm, T = Keskin Çubuk/Tek)
-  const DAVUL_PATTERN = [
-    'D', 0, 'T', 'T', 'D', 'T', 'd', 0,
-    'D', 'd', 'T', 0, 'D', 'T', 'T', 'T'
-  ];
+  // Hüseyni / Kürdi / Uşşak yöresel halay frekans dizisi (La karar - A4)
+  const NOTES = {
+    E4: 329.63,
+    F4: 349.23,
+    G4: 392.00,
+    A4: 440.00,
+    Bb4: 466.16,
+    B4: 493.88,
+    C5: 523.25,
+    Cs5: 554.37,
+    D5: 587.33,
+    E5: 659.25,
+    F5: 698.46,
+    G5: 783.99,
+    A5: 880.00
+  };
+
+  const STYLES = {
+    sewko: {
+      id: 'sewko',
+      label: '🔥 Şewko / Delilo',
+      baseBpm: 114,
+      droneFreq: 110.0, // A2
+      // 32 adımlık coşkulu Şewko tarzı Kürdi/Hüseyni zurna ezgisi
+      zurna: [
+        NOTES.E5, NOTES.E5, NOTES.F5, NOTES.E5, NOTES.D5, NOTES.E5, NOTES.D5, NOTES.C5,
+        NOTES.D5, NOTES.D5, NOTES.E5, NOTES.D5, NOTES.C5, NOTES.Bb4, NOTES.A4, null,
+        NOTES.C5, NOTES.D5, NOTES.E5, NOTES.F5, NOTES.E5, NOTES.D5, NOTES.C5, NOTES.D5,
+        NOTES.C5, NOTES.Bb4, NOTES.A4, NOTES.G4, NOTES.A4, NOTES.A4, null, null
+      ],
+      // Sert ve otantik Delilo/Şewko davul kalıbı
+      davul: ['D', 0, 'T', 'T', 'D', 'T', 'D', 0, 'D', 'd', 'T', 'T', 'D', 0, 'T', 'T'],
+      erbane: [1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0],
+      sazChord: [220, 329.63, 440]
+    },
+    reyhani: {
+      id: 'reyhani',
+      label: '🪘 Reyhani (Mardin/Urfa)',
+      baseBpm: 122,
+      droneFreq: 146.83, // D3
+      // Süslemeli, kıvrak Hicaz/Uşşak Reyhani havası
+      zurna: [
+        NOTES.D5, NOTES.E5, NOTES.F5, NOTES.E5, NOTES.D5, NOTES.Cs5, NOTES.D5, NOTES.E5,
+        NOTES.F5, NOTES.G5, NOTES.F5, NOTES.E5, NOTES.D5, NOTES.Cs5, NOTES.D5, null,
+        NOTES.A5, NOTES.G5, NOTES.F5, NOTES.E5, NOTES.F5, NOTES.E5, NOTES.D5, NOTES.Cs5,
+        NOTES.D5, NOTES.E5, NOTES.D5, NOTES.Cs5, NOTES.D5, NOTES.D5, null, null
+      ],
+      davul: ['D', 'T', 0, 'T', 'D', 0, 'T', 'T', 'D', 'T', 'd', 'T', 'D', 'T', 0, 'T'],
+      erbane: [1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1],
+      sazChord: [293.66, 440, 587.33]
+    },
+    cida: {
+      id: 'cida',
+      label: '⚡ Cıda / Hızlı Govend',
+      baseBpm: 132,
+      droneFreq: 110.0, // A2
+      // Yüksek enerjili, zıplatan Cıda/Govend zurna motifi
+      zurna: [
+        NOTES.A5, NOTES.G5, NOTES.E5, NOTES.G5, NOTES.A5, NOTES.G5, NOTES.E5, NOTES.D5,
+        NOTES.E5, NOTES.G5, NOTES.E5, NOTES.D5, NOTES.C5, NOTES.D5, NOTES.E5, null,
+        NOTES.D5, NOTES.E5, NOTES.G5, NOTES.E5, NOTES.D5, NOTES.C5, NOTES.Bb4, NOTES.A4,
+        NOTES.C5, NOTES.D5, NOTES.C5, NOTES.Bb4, NOTES.A4, NOTES.A4, null, null
+      ],
+      davul: ['D', 0, 'T', 'D', 'T', 'T', 'D', 'T', 'D', 0, 'T', 'D', 'D', 'T', 'T', 0],
+      erbane: [1, 0, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1],
+      sazChord: [220, 261.63, 329.63]
+    },
+    semame: {
+      id: 'semame',
+      label: '💃 Şemame / Düğün Halayı',
+      baseBpm: 126,
+      droneFreq: 130.81, // C3
+      // Oynak, neşeli, kalabalığı coşturan Şemame tarzı düğün ritmi
+      zurna: [
+        NOTES.G5, NOTES.G5, NOTES.F5, NOTES.E5, NOTES.F5, NOTES.G5, NOTES.E5, NOTES.D5,
+        NOTES.E5, NOTES.F5, NOTES.E5, NOTES.D5, NOTES.C5, NOTES.D5, NOTES.C5, null,
+        NOTES.E5, NOTES.E5, NOTES.F5, NOTES.G5, NOTES.F5, NOTES.E5, NOTES.D5, NOTES.C5,
+        NOTES.D5, NOTES.E5, NOTES.D5, NOTES.C5, NOTES.C5, NOTES.C5, null, null
+      ],
+      davul: ['D', 0, 'T', 'T', 'D', 0, 'T', 'd', 'D', 'T', 'T', 0, 'D', 'T', 'D', 'T'],
+      erbane: [1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0],
+      sazChord: [261.63, 329.63, 392.0]
+    }
+  };
+
+  const STYLE_ORDER = ['sewko', 'reyhani', 'cida', 'semame'];
+  let currentStyleId = 'sewko';
+  let autoRotateStyles = true;
+
+  function getStyle() {
+    return STYLES[currentStyleId] || STYLES.sewko;
+  }
+
+  function setStyle(styleId, manual = false) {
+    if (styleId === 'auto') {
+      autoRotateStyles = true;
+      updateStyleUI();
+      return;
+    }
+    if (!STYLES[styleId]) return;
+    currentStyleId = styleId;
+    if (manual) autoRotateStyles = false;
+    if (droneOsc && audioCtx) {
+      droneOsc.frequency.setTargetAtTime(STYLES[styleId].droneFreq, audioCtx.currentTime, 0.15);
+    }
+    updateStyleUI();
+  }
+
+  function updateStyleUI() {
+    const sel = document.getElementById('sim-music-style');
+    if (sel) {
+      sel.value = autoRotateStyles ? 'auto' : currentStyleId;
+    }
+    const nowPlaying = document.getElementById('sim-now-playing');
+    if (nowPlaying) {
+      if (useCustomPlaylist && customPlaylist[customTrackIdx]) {
+        nowPlaying.textContent = `🎵 Çalıyor (MP3): ${customPlaylist[customTrackIdx].name}`;
+      } else {
+        nowPlaying.textContent = `🎵 Çalıyor: ${getStyle().label}${autoRotateStyles ? ' (Otomatik Geçiş)' : ''}`;
+      }
+    }
+  }
+
+  // ============================================================================
+  // WEB AUDIO MOTORU
+  // ============================================================================
 
   function initContext() {
     if (!audioCtx) {
@@ -49,21 +159,20 @@
       if (!AudioContextClass) return false;
       audioCtx = new AudioContextClass();
 
-      // Master compressor (yayında ses patlamasını önler, dolgun ses verir)
       const compressor = audioCtx.createDynamicsCompressor();
       compressor.threshold.value = -14;
       compressor.knee.value = 18;
       compressor.ratio.value = 6;
-      compressor.attack.value = 0.005;
-      compressor.release.value = 0.15;
+      compressor.attack.value = 0.004;
+      compressor.release.value = 0.14;
 
       masterGain = audioCtx.createGain();
-      masterGain.gain.value = 0.58;
+      masterGain.gain.value = 0.6;
       masterGain.connect(compressor);
       compressor.connect(audioCtx.destination);
 
       audioCtx.onstatechange = () => {
-        if (audioCtx && audioCtx.state === 'running' && isEnabled) {
+        if (audioCtx && audioCtx.state === 'running' && isEnabled && !useCustomPlaylist) {
           nextStepTime = audioCtx.currentTime + 0.04;
           startDrone();
         }
@@ -72,7 +181,7 @@
     }
     if (audioCtx.state === 'suspended') {
       audioCtx.resume().then(() => {
-        if (isEnabled) {
+        if (isEnabled && !useCustomPlaylist) {
           nextStepTime = audioCtx.currentTime + 0.04;
           startDrone();
         }
@@ -83,16 +192,16 @@
   }
 
   function startDrone() {
-    if (!audioCtx || droneOsc) return;
+    if (!audioCtx || droneOsc || useCustomPlaylist) return;
     droneOsc = audioCtx.createOscillator();
     const filter = audioCtx.createBiquadFilter();
     droneGain = audioCtx.createGain();
 
     droneOsc.type = 'sawtooth';
-    droneOsc.frequency.value = 146.83; // D3 dem sesi
+    droneOsc.frequency.value = getStyle().droneFreq;
     filter.type = 'lowpass';
-    filter.frequency.value = 340;
-    droneGain.gain.value = 0.055;
+    filter.frequency.value = 280;
+    droneGain.gain.value = 0.045;
 
     droneOsc.connect(filter);
     filter.connect(droneGain);
@@ -112,56 +221,54 @@
     }
   }
 
+  // 1) Derin Gümbürdeyen Köy Davulu (Tokmak)
   function playDavulDum(time, accent = 1.0) {
-    // Tokmak gövdesi (derin bas vuruş)
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(140, time);
-    osc.frequency.exponentialRampToValueAtTime(52, time + 0.16);
+    osc.frequency.setValueAtTime(148, time);
+    osc.frequency.exponentialRampToValueAtTime(46, time + 0.17);
 
-    gain.gain.setValueAtTime(0.95 * accent, time);
-    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.24);
+    gain.gain.setValueAtTime(1.0 * accent, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.25);
 
     osc.connect(gain);
     gain.connect(masterGain);
     osc.start(time);
-    osc.stop(time + 0.26);
+    osc.stop(time + 0.27);
 
-    // Deri çarpma vuruşu (attack punch)
-    const clickOsc = audioCtx.createOscillator();
-    const clickGain = audioCtx.createGain();
-    clickOsc.type = 'triangle';
-    clickOsc.frequency.setValueAtTime(240, time);
-    clickOsc.frequency.exponentialRampToValueAtTime(80, time + 0.04);
-    clickGain.gain.setValueAtTime(0.35 * accent, time);
-    clickGain.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
-    clickOsc.connect(clickGain);
-    clickGain.connect(masterGain);
-    clickOsc.start(time);
-    clickOsc.stop(time + 0.05);
+    const punch = audioCtx.createOscillator();
+    const punchGain = audioCtx.createGain();
+    punch.type = 'triangle';
+    punch.frequency.setValueAtTime(260, time);
+    punch.frequency.exponentialRampToValueAtTime(75, time + 0.04);
+    punchGain.gain.setValueAtTime(0.38 * accent, time);
+    punchGain.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
+    punch.connect(punchGain);
+    punchGain.connect(masterGain);
+    punch.start(time);
+    punch.stop(time + 0.05);
   }
 
+  // 2) Keskin Çubuk (Tek)
   function playDavulTek(time) {
-    // İnce çubuk (keskin tiz ritim)
-    const bufferSize = Math.floor(audioCtx.sampleRate * 0.055);
+    const bufferSize = Math.floor(audioCtx.sampleRate * 0.05);
     const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.22));
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.2));
     }
-
     const noise = audioCtx.createBufferSource();
     noise.buffer = buffer;
 
     const filter = audioCtx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(2400, time);
-    filter.Q.setValueAtTime(2.0, time);
+    filter.frequency.setValueAtTime(2600, time);
+    filter.Q.setValueAtTime(2.2, time);
 
     const gain = audioCtx.createGain();
-    gain.gain.setValueAtTime(0.55, time);
-    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.055);
+    gain.gain.setValueAtTime(0.58, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
 
     noise.connect(filter);
     filter.connect(gain);
@@ -169,7 +276,57 @@
     noise.start(time);
   }
 
-  function playZurnaNote(time, freq, duration) {
+  // 3) Erbane / Def Halkaları (Şewko & Şemame'ye ruh katan ritmik şıngırtı)
+  function playErbane(time) {
+    const bufferSize = Math.floor(audioCtx.sampleRate * 0.045);
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+    }
+    const noise = audioCtx.createBufferSource();
+    noise.buffer = buffer;
+
+    const hp = audioCtx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(6200, time);
+
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.16, time);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
+
+    noise.connect(hp);
+    hp.connect(gain);
+    gain.connect(masterGain);
+    noise.start(time);
+  }
+
+  // 4) Ritmik Bağlama / Saz Tezenesi
+  function playSazStrum(time, chord) {
+    chord.forEach((freq, idx) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, time + idx * 0.008);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1900, time);
+      filter.frequency.exponentialRampToValueAtTime(520, time + 0.14);
+
+      gain.gain.setValueAtTime(0.08, time + idx * 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.16);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+      osc.start(time + idx * 0.008);
+      osc.stop(time + 0.18);
+    });
+  }
+
+  // 5) Süslemeli & Trilli Yöresel Zurna
+  function playZurnaNote(time, freq, duration, withOrnament = false) {
     const osc1 = audioCtx.createOscillator();
     const osc2 = audioCtx.createOscillator();
     const vibrato = audioCtx.createOscillator();
@@ -178,30 +335,38 @@
     const formant2 = audioCtx.createBiquadFilter();
     const gain = audioCtx.createGain();
 
-    // Çift kamışlı zurna tınısı (hafif detune + oktav parlaklığı)
     osc1.type = 'sawtooth';
     osc2.type = 'square';
-    osc1.frequency.setValueAtTime(freq * 0.992, time);
-    osc1.frequency.exponentialRampToValueAtTime(freq, time + 0.025); // yöresel kaydırma
-    osc2.frequency.setValueAtTime(freq * 1.003, time);
 
-    vibrato.frequency.setValueAtTime(6.8, time);
-    vibratoGain.gain.setValueAtTime(6.5, time);
+    // Yöresel çarpma / süsleme notası (grace note)
+    if (withOrnament) {
+      osc1.frequency.setValueAtTime(freq * 1.06, time);
+      osc1.frequency.exponentialRampToValueAtTime(freq, time + 0.035);
+      osc2.frequency.setValueAtTime(freq * 1.063, time);
+      osc2.frequency.exponentialRampToValueAtTime(freq * 1.003, time + 0.035);
+    } else {
+      osc1.frequency.setValueAtTime(freq * 0.988, time);
+      osc1.frequency.exponentialRampToValueAtTime(freq, time + 0.02);
+      osc2.frequency.setValueAtTime(freq * 1.003, time);
+    }
+
+    vibrato.frequency.setValueAtTime(7.2, time);
+    vibratoGain.gain.setValueAtTime(7.5, time);
     vibrato.connect(vibratoGain);
     vibratoGain.connect(osc1.frequency);
     vibratoGain.connect(osc2.frequency);
 
     formant1.type = 'bandpass';
-    formant1.frequency.setValueAtTime(1350, time);
-    formant1.Q.setValueAtTime(2.2, time);
+    formant1.frequency.setValueAtTime(1400, time);
+    formant1.Q.setValueAtTime(2.4, time);
 
     formant2.type = 'peaking';
-    formant2.frequency.setValueAtTime(2600, time);
-    formant2.gain.setValueAtTime(5, time);
+    formant2.frequency.setValueAtTime(2800, time);
+    formant2.gain.setValueAtTime(6, time);
 
     gain.gain.setValueAtTime(0.001, time);
-    gain.gain.linearRampToValueAtTime(0.22, time + 0.02);
-    gain.gain.setValueAtTime(0.18, time + duration * 0.7);
+    gain.gain.linearRampToValueAtTime(0.24, time + 0.018);
+    gain.gain.setValueAtTime(0.19, time + duration * 0.72);
     gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
 
     const mix = audioCtx.createGain();
@@ -222,9 +387,9 @@
   }
 
   function scheduler() {
-    if (!isEnabled || !audioCtx || audioCtx.state !== 'running') return;
-    const baseBpm = 118;
-    const effectiveBpm = Math.min(240, baseBpm * Math.max(0.85, tempoMultiplier));
+    if (!isEnabled || useCustomPlaylist || !audioCtx || audioCtx.state !== 'running') return;
+    const style = getStyle();
+    const effectiveBpm = Math.min(240, style.baseBpm * Math.max(0.85, tempoMultiplier));
     const stepDur = 60 / effectiveBpm / 2;
 
     if (nextStepTime < audioCtx.currentTime - 0.2) {
@@ -232,42 +397,129 @@
     }
 
     while (nextStepTime < audioCtx.currentTime + 0.14) {
-      const dHit = DAVUL_PATTERN[stepIndex % DAVUL_PATTERN.length];
+      const idx16 = stepIndex % 16;
+      const idx32 = stepIndex % 32;
+
+      const dHit = style.davul[idx16];
       if (dHit === 'D') playDavulDum(nextStepTime, 1.0);
       else if (dHit === 'd') playDavulDum(nextStepTime, 0.65);
       else if (dHit === 'T') playDavulTek(nextStepTime);
 
-      const noteIdx = ZURNA_PATTERN[stepIndex % ZURNA_PATTERN.length];
-      if (noteIdx >= 0) {
-        playZurnaNote(nextStepTime, SCALE[noteIdx], stepDur * 0.9);
+      if (style.erbane[idx16]) {
+        playErbane(nextStepTime);
+      }
+
+      if (idx16 % 4 === 0) {
+        playSazStrum(nextStepTime, style.sazChord);
+      }
+
+      const freq = style.zurna[idx32];
+      if (freq) {
+        const ornament = idx32 % 4 === 0 || idx32 === 6 || idx32 === 22;
+        playZurnaNote(nextStepTime, freq, stepDur * 0.92, ornament);
       }
 
       nextStepTime += stepDur;
       stepIndex++;
+
+      // Her 64 adımda (4 ölçüde) otomatik mod açıksa bir sonraki halay tarzına geç!
+      if (stepIndex % 64 === 0) {
+        barCount++;
+        if (autoRotateStyles && barCount % 2 === 0) {
+          const nextIdx = (STYLE_ORDER.indexOf(currentStyleId) + 1) % STYLE_ORDER.length;
+          currentStyleId = STYLE_ORDER[nextIdx];
+          if (droneOsc) {
+            droneOsc.frequency.setTargetAtTime(getStyle().droneFreq, nextStepTime, 0.15);
+          }
+          updateStyleUI();
+        }
+      }
     }
+  }
+
+  // ============================================================================
+  // ÖZEL MP3 ÇALMA LİSTESİ (KULLANICI KENDİ ŞEWKO / REYHANİ / ŞEMAME MP3'ÜNÜ YÜKLEYEBİLİR)
+  // ============================================================================
+
+  function loadCustomFiles(fileList) {
+    if (!fileList || fileList.length === 0) return;
+    // Önceki URL'leri temizle
+    customPlaylist.forEach((t) => URL.revokeObjectURL(t.url));
+    customPlaylist = Array.from(fileList).map((f) => ({
+      name: f.name.replace(/\.[^/.]+$/, ''),
+      url: URL.createObjectURL(f)
+    }));
+    customTrackIdx = 0;
+    useCustomPlaylist = true;
+    stopDrone();
+
+    if (!customAudioEl) {
+      customAudioEl = new Audio();
+      customAudioEl.addEventListener('ended', () => {
+        if (customPlaylist.length === 0) return;
+        customTrackIdx = (customTrackIdx + 1) % customPlaylist.length;
+        playCurrentCustomTrack();
+      });
+    }
+
+    isEnabled = true;
+    initContext();
+    playCurrentCustomTrack();
+    updateButtons();
+    updateStyleUI();
+  }
+
+  function playCurrentCustomTrack() {
+    if (!customAudioEl || customPlaylist.length === 0) return;
+    const track = customPlaylist[customTrackIdx];
+    customAudioEl.src = track.url;
+    customAudioEl.volume = 0.85;
+    customAudioEl.playbackRate = Math.min(1.45, Math.max(0.95, 0.95 + (tempoMultiplier - 1) * 0.25));
+    customAudioEl.play().catch(() => {});
+    updateStyleUI();
+  }
+
+  function clearCustomPlaylist() {
+    if (customAudioEl) {
+      customAudioEl.pause();
+      customAudioEl.src = '';
+    }
+    customPlaylist.forEach((t) => URL.revokeObjectURL(t.url));
+    customPlaylist = [];
+    useCustomPlaylist = false;
+    if (isEnabled) {
+      startMusic(true);
+    }
+    updateStyleUI();
   }
 
   function startMusic(fromUserGesture = false) {
     if (!initContext()) return;
     isEnabled = true;
-    nextStepTime = audioCtx.currentTime + 0.05;
-    startDrone();
-    // Safari'de ses donanımını uyandırmak için kullanıcı tıklaması içinde anında ilk vuruşu çal
-    if (fromUserGesture && audioCtx) {
-      try {
-        audioCtx.resume();
-        playDavulDum(audioCtx.currentTime + 0.01, 0.9);
-      } catch (_) {}
-    }
-    if (!schedulerTimer) {
-      schedulerTimer = setInterval(scheduler, 35);
+
+    if (useCustomPlaylist && customAudioEl && customPlaylist.length > 0) {
+      customAudioEl.play().catch(() => {});
+    } else {
+      nextStepTime = audioCtx.currentTime + 0.05;
+      startDrone();
+      if (fromUserGesture && audioCtx) {
+        try {
+          audioCtx.resume();
+          playDavulDum(audioCtx.currentTime + 0.01, 0.9);
+        } catch (_) {}
+      }
+      if (!schedulerTimer) {
+        schedulerTimer = setInterval(scheduler, 35);
+      }
     }
     updateButtons();
+    updateStyleUI();
   }
 
   function stopMusic() {
     isEnabled = false;
     stopDrone();
+    if (customAudioEl) customAudioEl.pause();
     if (schedulerTimer) {
       clearInterval(schedulerTimer);
       schedulerTimer = null;
@@ -276,7 +528,9 @@
   }
 
   function toggleAudio() {
-    const actuallyRunning = isEnabled && audioCtx && audioCtx.state === 'running';
+    const actuallyRunning = useCustomPlaylist
+      ? (isEnabled && customAudioEl && !customAudioEl.paused)
+      : (isEnabled && audioCtx && audioCtx.state === 'running');
     if (actuallyRunning) {
       stopMusic();
     } else {
@@ -288,13 +542,15 @@
   function updateButtons() {
     const stageBtn = document.getElementById('audio-toggle-btn');
     const simBtn = document.getElementById('btn-sim-audio');
-    const running = isEnabled && audioCtx && audioCtx.state === 'running';
+    const running = useCustomPlaylist
+      ? (isEnabled && customAudioEl && !customAudioEl.paused)
+      : (isEnabled && audioCtx && audioCtx.state === 'running');
     if (stageBtn) {
       stageBtn.textContent = running ? '🔊 Ses Açık (M)' : '🔇 Sesi Başlat (Tıkla)';
       stageBtn.classList.toggle('audio-on', running);
     }
     if (simBtn) {
-      simBtn.textContent = isEnabled ? '🔇 Sesi Kapat' : '🔊 Davul-Zurna Sesi Aç';
+      simBtn.textContent = running ? '🔇 Sesi Kapat' : '🔊 Halay Müziğini Başlat';
     }
   }
 
@@ -470,8 +726,16 @@
     toggleAudio,
     startMusic,
     stopMusic,
+    setStyle,
+    loadCustomFiles,
+    clearCustomPlaylist,
     isEnabled: () => isEnabled,
-    setTempoMultiplier: (m) => { tempoMultiplier = m; },
+    setTempoMultiplier: (m) => {
+      tempoMultiplier = m;
+      if (useCustomPlaylist && customAudioEl && !customAudioEl.paused) {
+        customAudioEl.playbackRate = Math.min(1.45, Math.max(0.95, 0.95 + (m - 1) * 0.22));
+      }
+    },
     playJoin,
     playLike,
     playZilgit,
@@ -482,7 +746,6 @@
     speakAgaAnnouncement
   };
 
-  // Sahnedeki mini ses butonunu bağla
   const stageBtn = document.getElementById('audio-toggle-btn');
   if (stageBtn) {
     stageBtn.addEventListener('click', (e) => {
@@ -491,16 +754,17 @@
     });
   }
 
-  // TikTok LIVE Studio Browser Source'ta otomatik başlatmayı dene + ilk tıklamada kilidi aç
-  function tryAutoStart() {
-    startMusic();
+  window.addEventListener('load', () => {
+    startMusic(false);
     setTimeout(updateButtons, 300);
-  }
-
-  window.addEventListener('load', tryAutoStart);
+    updateStyleUI();
+  });
 
   function unlockOnGesture() {
-    if (!audioCtx || audioCtx.state !== 'running') {
+    const running = useCustomPlaylist
+      ? (isEnabled && customAudioEl && !customAudioEl.paused)
+      : (audioCtx && audioCtx.state === 'running');
+    if (!running) {
       startMusic(true);
     } else {
       window.removeEventListener('click', unlockOnGesture);

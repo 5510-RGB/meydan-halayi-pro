@@ -164,9 +164,31 @@
       </div>
     </div>
 
+    <!-- Halay Müziği & Özel MP3 Seçici -->
+    <div class="sim-section">
+      <div class="sim-section-title">🎵 Halay Müziği (Şewko / Reyhani / Cıda / Şemame)</div>
+      <div class="sim-row" style="margin-bottom: 8px;">
+        <select id="sim-music-style">
+          <option value="auto">🔄 Karışık Otomatik (Şewko → Reyhani → Cıda → Şemame)</option>
+          <option value="sewko">🔥 Şewko / Delilo Tarzı</option>
+          <option value="reyhani">🪘 Reyhani (Mardin / Urfa) Tarzı</option>
+          <option value="cida">⚡ Cıda / Hızlı Govend Tarzı</option>
+          <option value="semame">💃 Şemame / Düğün Halayı Tarzı</option>
+        </select>
+      </div>
+      <div class="sim-row">
+        <label class="btn-sim" style="flex:1; text-align:center; cursor:pointer;">
+          📂 Kendi MP3 Halaylarını Yükle
+          <input type="file" id="sim-mp3-input" accept="audio/*" multiple style="display:none;" />
+        </label>
+        <button id="btn-mp3-clear" class="btn-danger" title="Dahili Davul-Zurnaya Dön">✕</button>
+      </div>
+      <div id="sim-now-playing" class="sim-status">🎵 Çalıyor: Şewko / Delilo</div>
+    </div>
+
     <!-- Sistem & Ses Kontrolleri -->
     <div class="sim-section sim-footer-actions">
-      <button id="btn-sim-audio" class="btn-sim">🔊 Davul-Zurna Sesi Aç</button>
+      <button id="btn-sim-audio" class="btn-sim">🔊 Halay Müziğini Başlat</button>
       <button id="btn-sim-clear" class="btn-danger">🧹 Meydanı Temizle</button>
     </div>
   </aside>
