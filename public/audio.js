@@ -247,11 +247,18 @@
     }
   }
 
-  function startMusic() {
+  function startMusic(fromUserGesture = false) {
     if (!initContext()) return;
     isEnabled = true;
     nextStepTime = audioCtx.currentTime + 0.05;
     startDrone();
+    // Safari'de ses donanımını uyandırmak için kullanıcı tıklaması içinde anında ilk vuruşu çal
+    if (fromUserGesture && audioCtx) {
+      try {
+        audioCtx.resume();
+        playDavulDum(audioCtx.currentTime + 0.01, 0.9);
+      } catch (_) {}
+    }
     if (!schedulerTimer) {
       schedulerTimer = setInterval(scheduler, 35);
     }
@@ -273,7 +280,7 @@
     if (actuallyRunning) {
       stopMusic();
     } else {
-      startMusic();
+      startMusic(true);
     }
     return isEnabled;
   }
@@ -494,12 +501,14 @@
 
   function unlockOnGesture() {
     if (!audioCtx || audioCtx.state !== 'running') {
-      startMusic();
+      startMusic(true);
     } else {
-      window.removeEventListener('pointerdown', unlockOnGesture);
+      window.removeEventListener('click', unlockOnGesture);
+      window.removeEventListener('touchstart', unlockOnGesture);
       window.removeEventListener('keydown', unlockOnGesture);
     }
   }
-  window.addEventListener('pointerdown', unlockOnGesture);
+  window.addEventListener('click', unlockOnGesture);
+  window.addEventListener('touchstart', unlockOnGesture);
   window.addEventListener('keydown', unlockOnGesture);
 })();
