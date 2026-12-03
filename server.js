@@ -3,6 +3,7 @@
  * Node.js (v18+), Express, Socket.io, tiktok-live-connector
  */
 
+const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const express = require('express');
@@ -38,6 +39,24 @@ const io = new Server(server, {
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
+
+// public/music/ klasöründeki tüm MP3/WAV/M4A halay şarkılarını otomatik listeler
+const MUSIC_DIR = path.join(__dirname, 'public', 'music');
+app.get('/api/playlist', (_req, res) => {
+  try {
+    if (!fs.existsSync(MUSIC_DIR)) return res.json({ tracks: [] });
+    const files = fs.readdirSync(MUSIC_DIR)
+      .filter((f) => /\.(mp3|wav|m4a|ogg)$/i.test(f))
+      .sort()
+      .map((f) => ({
+        name: f.replace(/\.[^/.]+$/, ''),
+        url: `/music/${encodeURIComponent(f)}`
+      }));
+    res.json({ tracks: files });
+  } catch (_) {
+    res.json({ tracks: [] });
+  }
+});
 
 app.get('/health', (_req, res) => {
   res.json({

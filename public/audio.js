@@ -810,10 +810,42 @@
     });
   }
 
+  // Sunucudaki public/music/ klasöründe MP3 varsa otomatik yükle ve çal
+  async function loadServerPlaylist() {
+    try {
+      const res = await fetch('/api/playlist');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.tracks && data.tracks.length > 0 && !useCustomPlaylist) {
+        customPlaylist = data.tracks;
+        customTrackIdx = 0;
+        useCustomPlaylist = true;
+        stopDrone();
+        if (!customAudioEl) {
+          customAudioEl = new Audio();
+          customAudioEl.addEventListener('ended', () => {
+            if (customPlaylist.length === 0) return;
+            customTrackIdx = (customTrackIdx + 1) % customPlaylist.length;
+            playCurrentCustomTrack();
+          });
+        }
+        if (isEnabled) {
+          playCurrentCustomTrack();
+        }
+        updateStyleUI();
+        updateButtons();
+      }
+    } catch (_) {
+      // Sunucuda özel MP3 yoksa dahili davul-zurna ile devam et
+    }
+  }
+
   window.addEventListener('load', () => {
-    startMusic(false);
-    setTimeout(updateButtons, 300);
-    updateStyleUI();
+    loadServerPlaylist().finally(() => {
+      startMusic(false);
+      setTimeout(updateButtons, 300);
+      updateStyleUI();
+    });
   });
 
   function unlockOnGesture() {
