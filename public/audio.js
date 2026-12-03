@@ -23,50 +23,82 @@
   let useCustomPlaylist = false;
 
   // ============================================================================
-  // 4 FARKLI OTANTİK HALAY TARZI (ŞEWKO, REYHANİ, CIDA, ŞEMAME)
+  // 5 OTANTİK TÜRK HALAY & HORON EZGİSİ (ŞEMMAME, ŞEVKO, HORON 7/8, REYHANİ, CIDA)
   // ============================================================================
 
-  // Hüseyni / Kürdi / Uşşak yöresel halay frekans dizisi (La karar - A4)
   const NOTES = {
-    E4: 329.63,
-    F4: 349.23,
-    G4: 392.00,
     A4: 440.00,
     Bb4: 466.16,
     B4: 493.88,
     C5: 523.25,
     Cs5: 554.37,
     D5: 587.33,
+    Eb5: 622.25,
     E5: 659.25,
     F5: 698.46,
+    Fs5: 739.99,
     G5: 783.99,
     A5: 880.00
   };
 
   const STYLES = {
+    semame: {
+      id: 'semame',
+      label: '💃 Şemmame (Otantik Halay)',
+      instrument: 'zurna',
+      baseBpm: 124,
+      droneFreq: 110.0, // A2
+      // Gerçek Şemmame solfej melodisi: Do Re Mi Si Re Re | Do Do Si La | La Si Do Si La Do Si Si | Si Do Re Do Si Re | Do Do Si La | La Si Do Re Si Do La
+      zurna: [
+        NOTES.C5, NOTES.D5, NOTES.E5, NOTES.B4, NOTES.D5, NOTES.D5, NOTES.C5, NOTES.C5,
+        NOTES.B4, NOTES.A4, null, NOTES.A4, NOTES.B4, NOTES.C5, NOTES.B4, NOTES.A4,
+        NOTES.C5, NOTES.B4, NOTES.B4, null, NOTES.B4, NOTES.C5, NOTES.D5, NOTES.C5,
+        NOTES.B4, NOTES.D5, NOTES.C5, NOTES.C5, NOTES.B4, NOTES.A4, NOTES.C5, NOTES.A4
+      ],
+      davul: ['D', 0, 'T', 'T', 'D', 0, 'T', 'd', 'D', 'T', 'T', 0, 'D', 'T', 'D', 'T'],
+      erbane: [1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0],
+      sazChord: [220, 329.63, 440]
+    },
     sewko: {
       id: 'sewko',
-      label: '🔥 Şewko / Delilo',
-      baseBpm: 114,
+      label: '🔥 Şevko / Delilo',
+      instrument: 'zurna',
+      baseBpm: 116,
       droneFreq: 110.0, // A2
-      // 32 adımlık coşkulu Şewko tarzı Kürdi/Hüseyni zurna ezgisi
       zurna: [
         NOTES.E5, NOTES.E5, NOTES.F5, NOTES.E5, NOTES.D5, NOTES.E5, NOTES.D5, NOTES.C5,
         NOTES.D5, NOTES.D5, NOTES.E5, NOTES.D5, NOTES.C5, NOTES.Bb4, NOTES.A4, null,
         NOTES.C5, NOTES.D5, NOTES.E5, NOTES.F5, NOTES.E5, NOTES.D5, NOTES.C5, NOTES.D5,
-        NOTES.C5, NOTES.Bb4, NOTES.A4, NOTES.G4, NOTES.A4, NOTES.A4, null, null
+        NOTES.C5, NOTES.Bb4, NOTES.A4, NOTES.Bb4, NOTES.A4, NOTES.A4, null, null
       ],
-      // Sert ve otantik Delilo/Şewko davul kalıbı
       davul: ['D', 0, 'T', 'T', 'D', 'T', 'D', 0, 'D', 'd', 'T', 'T', 'D', 0, 'T', 'T'],
       erbane: [1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0],
       sazChord: [220, 329.63, 440]
     },
+    horon: {
+      id: 'horon',
+      label: '🌊 Karadeniz Horon (7/8 Kemençe)',
+      instrument: 'kemence',
+      baseBpm: 146,
+      droneFreq: 146.83, // D3
+      // Otantik 7/8 (3+2+2) Sıksara / Horon kemençe teması: Re Sol Re Sol Sol Fa Mi | Mi Fa Sol Re | Re La La Sol Sol Fa
+      zurna: [
+        NOTES.D5, NOTES.G5, NOTES.D5, NOTES.G5, NOTES.G5, NOTES.F5, NOTES.E5,
+        NOTES.E5, NOTES.F5, NOTES.G5, NOTES.D5, NOTES.D5, NOTES.C5, NOTES.D5,
+        NOTES.D5, NOTES.G5, NOTES.D5, NOTES.G5, NOTES.G5, NOTES.F5, NOTES.E5,
+        NOTES.D5, NOTES.A5, NOTES.A5, NOTES.G5, NOTES.G5, NOTES.F5, NOTES.D5
+      ],
+      // 7/8 Aksak Horon Davul Kalıbı (D-T-T | D-T | D-T)
+      davul: ['D', 'T', 'T', 'D', 'T', 'D', 'T', 'D', 'T', 'T', 'D', 'T', 'D', 'T'],
+      erbane: [1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0],
+      sazChord: [293.66, 440, 587.33]
+    },
     reyhani: {
       id: 'reyhani',
-      label: '🪘 Reyhani (Mardin/Urfa)',
+      label: '🪘 Reyhani (Mardin / Urfa)',
+      instrument: 'zurna',
       baseBpm: 122,
       droneFreq: 146.83, // D3
-      // Süslemeli, kıvrak Hicaz/Uşşak Reyhani havası
       zurna: [
         NOTES.D5, NOTES.E5, NOTES.F5, NOTES.E5, NOTES.D5, NOTES.Cs5, NOTES.D5, NOTES.E5,
         NOTES.F5, NOTES.G5, NOTES.F5, NOTES.E5, NOTES.D5, NOTES.Cs5, NOTES.D5, null,
@@ -80,9 +112,9 @@
     cida: {
       id: 'cida',
       label: '⚡ Cıda / Hızlı Govend',
+      instrument: 'zurna',
       baseBpm: 132,
       droneFreq: 110.0, // A2
-      // Yüksek enerjili, zıplatan Cıda/Govend zurna motifi
       zurna: [
         NOTES.A5, NOTES.G5, NOTES.E5, NOTES.G5, NOTES.A5, NOTES.G5, NOTES.E5, NOTES.D5,
         NOTES.E5, NOTES.G5, NOTES.E5, NOTES.D5, NOTES.C5, NOTES.D5, NOTES.E5, null,
@@ -92,27 +124,11 @@
       davul: ['D', 0, 'T', 'D', 'T', 'T', 'D', 'T', 'D', 0, 'T', 'D', 'D', 'T', 'T', 0],
       erbane: [1, 0, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1],
       sazChord: [220, 261.63, 329.63]
-    },
-    semame: {
-      id: 'semame',
-      label: '💃 Şemame / Düğün Halayı',
-      baseBpm: 126,
-      droneFreq: 130.81, // C3
-      // Oynak, neşeli, kalabalığı coşturan Şemame tarzı düğün ritmi
-      zurna: [
-        NOTES.G5, NOTES.G5, NOTES.F5, NOTES.E5, NOTES.F5, NOTES.G5, NOTES.E5, NOTES.D5,
-        NOTES.E5, NOTES.F5, NOTES.E5, NOTES.D5, NOTES.C5, NOTES.D5, NOTES.C5, null,
-        NOTES.E5, NOTES.E5, NOTES.F5, NOTES.G5, NOTES.F5, NOTES.E5, NOTES.D5, NOTES.C5,
-        NOTES.D5, NOTES.E5, NOTES.D5, NOTES.C5, NOTES.C5, NOTES.C5, null, null
-      ],
-      davul: ['D', 0, 'T', 'T', 'D', 0, 'T', 'd', 'D', 'T', 'T', 0, 'D', 'T', 'D', 'T'],
-      erbane: [1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0],
-      sazChord: [261.63, 329.63, 392.0]
     }
   };
 
-  const STYLE_ORDER = ['sewko', 'reyhani', 'cida', 'semame'];
-  let currentStyleId = 'sewko';
+  const STYLE_ORDER = ['semame', 'sewko', 'horon', 'reyhani', 'cida'];
+  let currentStyleId = 'semame';
   let autoRotateStyles = true;
 
   function getStyle() {
@@ -386,10 +402,44 @@
     vibrato.stop(time + duration + 0.02);
   }
 
+  // 6) Karadeniz Kemençesi (Keskin yay çekişi + çift tel paralelliği)
+  function playKemenceNote(time, freq, duration) {
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator(); // Paralel 4'lü dem teli (kemençe karakteri!)
+    const filter = audioCtx.createBiquadFilter();
+    const gain = audioCtx.createGain();
+
+    osc1.type = 'sawtooth';
+    osc2.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(freq, time);
+    osc2.frequency.setValueAtTime(freq * 0.75, time); // Paralel 4'lü tel
+
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(2200, time);
+    filter.Q.setValueAtTime(1.8, time);
+
+    gain.gain.setValueAtTime(0.001, time);
+    gain.gain.linearRampToValueAtTime(0.24, time + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+
+    const mix = audioCtx.createGain();
+    mix.gain.value = 0.55;
+    osc1.connect(mix);
+    osc2.connect(mix);
+    mix.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+
+    osc1.start(time);
+    osc2.start(time);
+    osc1.stop(time + duration + 0.02);
+    osc2.stop(time + duration + 0.02);
+  }
+
   function scheduler() {
     if (!isEnabled || useCustomPlaylist || !audioCtx || audioCtx.state !== 'running') return;
     const style = getStyle();
-    const effectiveBpm = Math.min(240, style.baseBpm * Math.max(0.85, tempoMultiplier));
+    const effectiveBpm = Math.min(250, style.baseBpm * Math.max(0.85, tempoMultiplier));
     const stepDur = 60 / effectiveBpm / 2;
 
     if (nextStepTime < audioCtx.currentTime - 0.2) {
@@ -397,32 +447,38 @@
     }
 
     while (nextStepTime < audioCtx.currentTime + 0.14) {
-      const idx16 = stepIndex % 16;
-      const idx32 = stepIndex % 32;
+      const dLen = style.davul.length;
+      const zLen = style.zurna.length;
+      const dIdx = stepIndex % dLen;
+      const zIdx = stepIndex % zLen;
 
-      const dHit = style.davul[idx16];
+      const dHit = style.davul[dIdx];
       if (dHit === 'D') playDavulDum(nextStepTime, 1.0);
       else if (dHit === 'd') playDavulDum(nextStepTime, 0.65);
       else if (dHit === 'T') playDavulTek(nextStepTime);
 
-      if (style.erbane[idx16]) {
+      if (style.erbane[dIdx]) {
         playErbane(nextStepTime);
       }
 
-      if (idx16 % 4 === 0) {
+      if (dIdx % 4 === 0 && style.instrument !== 'kemence') {
         playSazStrum(nextStepTime, style.sazChord);
       }
 
-      const freq = style.zurna[idx32];
+      const freq = style.zurna[zIdx];
       if (freq) {
-        const ornament = idx32 % 4 === 0 || idx32 === 6 || idx32 === 22;
-        playZurnaNote(nextStepTime, freq, stepDur * 0.92, ornament);
+        if (style.instrument === 'kemence') {
+          playKemenceNote(nextStepTime, freq, stepDur * 0.9);
+        } else {
+          const ornament = zIdx % 4 === 0 || zIdx === 6 || zIdx === 22;
+          playZurnaNote(nextStepTime, freq, stepDur * 0.92, ornament);
+        }
       }
 
       nextStepTime += stepDur;
       stepIndex++;
 
-      // Her 64 adımda (4 ölçüde) otomatik mod açıksa bir sonraki halay tarzına geç!
+      // Her 64 adımda otomatik mod açıksa bir sonraki Türk halay/horon ezgisine geç
       if (stepIndex % 64 === 0) {
         barCount++;
         if (autoRotateStyles && barCount % 2 === 0) {

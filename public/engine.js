@@ -1051,11 +1051,55 @@
     const inRaid = now < zabitaRaidUntil;
     const inAgaClap = agaMode && now < agaMode.until;
 
-    // 1) Hedef pozisyonları güncelle (Halay Başı ORTADA altın sahnede, diğerleri etrafında elips halayda!)
+    // 1) GERÇEK OMUZ OMUZA HALAY FORMASYONU (Yarım Ay / Kavisli Halay Zinciri + Senkronize Adımlar)
     const ringDancers = dancers.filter((d) => !d.isLeader && !d.leaving);
-    const ringCount = Math.max(1, ringDancers.length);
-    let ringIdx = 0;
+    const ringCount = ringDancers.length;
 
+    // 4 vuruşluk gerçek Anadolu Halay koreografisi (herkes hep birlikte sağa-sola-çök-zıpla!)
+    const cycle = beatTime % 4;
+    let groupShiftX = 0;
+    let groupShiftY = 0;
+    let groupDip = 0;
+    let groupSway = 0;
+
+    if (cycle < 1) {
+      // 1. Vuruş: Sağa adım
+      const t = cycle;
+      groupShiftX = Math.sin(t * Math.PI * 0.5) * 34;
+      groupSway = 0.055 * Math.sin(t * Math.PI);
+    } else if (cycle < 2) {
+      // 2. Vuruş: Çök-kalk & omuz titretme
+      const t = cycle - 1;
+      groupShiftX = 34;
+      groupDip = Math.sin(t * Math.PI) * 14;
+      groupShiftY = groupDip * 0.5;
+      groupSway = Math.sin(t * Math.PI * 4) * 0.04; // hızlı omuz titretme!
+    } else if (cycle < 3) {
+      // 3. Vuruş: Sola geri dönüş
+      const t = cycle - 2;
+      groupShiftX = 34 - t * 68;
+      groupSway = -0.055 * Math.sin(t * Math.PI);
+    } else {
+      // 4. Vuruş: Ortaya toplan & güçlü ayak vuruşu
+      const t = cycle - 3;
+      groupShiftX = -34 + t * 34;
+      groupShiftY = -Math.sin(t * Math.PI) * 18; // hep birlikte zıplama!
+      groupSway = 0;
+    }
+
+    // Dış halaycıları omuz omuza, elleri gerçekten birbirine değecek şekilde kavisli sıralara diz
+    const ROW_CAPACITIES = [9, 12, 14, 15, 15];
+    const rowAssignments = [];
+    let assigned = 0;
+    for (let r = 0; r < ROW_CAPACITIES.length && assigned < ringCount; r++) {
+      const take = Math.min(ROW_CAPACITIES[r], ringCount - assigned);
+      for (let slot = 0; slot < take; slot++) {
+        rowAssignments.push({ row: r, slot, countInRow: take });
+      }
+      assigned += take;
+    }
+
+    let ringIdx = 0;
     for (let i = dancers.length - 1; i >= 0; i--) {
       const d = dancers[i];
 
@@ -1079,31 +1123,51 @@
         continue;
       }
 
-      // En çok hediye atan HALAY BAŞI veya Zabıta baskınındaki VIP kişi MEYDANIN ORTASINDA!
+      // En çok hediye atan HALAY BAŞI meydanın tam önünde-ortasında altın podyumda!
       if (d.isLeader || (inRaid && d.userId === zabitaVipId)) {
-        const tx = CENTER_X + Math.sin(beatTime * Math.PI * 0.5) * 26;
-        const ty = CENTER_Y + 150;
-        d.x += (tx - d.x) * Math.min(1, dt * 6);
-        d.y += (ty - d.y) * Math.min(1, dt * 6);
-        const targetLeaderScale = inRaid && d.userId === zabitaVipId ? 1.65 : 1.5;
+        const tx = CENTER_X + groupShiftX * 0.85;
+        const ty = CENTER_Y + 135 + groupShiftY * 0.4;
+        d.x += (tx - d.x) * Math.min(1, dt * 7);
+        d.y += (ty - d.y) * Math.min(1, dt * 7);
+        const targetLeaderScale = inRaid && d.userId === zabitaVipId ? 1.55 : 1.38;
         d.scale += (targetLeaderScale - d.scale) * Math.min(1, dt * 6);
+        d.groupSway = groupSway;
+        d.groupDip = groupDip;
         continue;
       }
 
-      // Diğer tüm oyuncular Halay Başının etrafında el ele tutuşabilecek mesafede halay çeker
-      const dynamicRx = Math.min(ORBIT_RX, Math.max(225, 160 + ringCount * 11));
-      const dynamicRy = Math.min(ORBIT_RY, Math.max(210, 150 + ringCount * 10));
-      const angleStep = (Math.PI * 2) / ringCount;
-      const angle = orbitPhase - ringIdx * angleStep;
-      const ringFactor = ringCount > 34 && ringIdx % 2 === 1 ? 0.8 : 1.0;
-      const tx = CENTER_X + Math.cos(angle) * dynamicRx * ringFactor;
-      const ty = CENTER_Y + Math.sin(angle) * dynamicRy * ringFactor;
+      // Omuz omuza, elleri birbirine değen kavisli halay yayları (çubuk yok, gerçek dizilim!)
+      const info = rowAssignments[ringIdx] || { row: 0, slot: 0, countInRow: 1 };
       ringIdx++;
 
-      d.x += (tx - d.x) * Math.min(1, dt * 5.5);
-      d.y += (ty - d.y) * Math.min(1, dt * 5.5);
+      // Her karakter arası ~88px -> kalkık kolları gerçek hayattaki gibi el ele temas eder!
+      const spacingX = info.countInRow > 9 ? 76 : 88;
+      const offsetFromCenter = info.slot - (info.countInRow - 1) / 2;
+      const normPos = info.countInRow > 1 ? offsetFromCenter / ((info.countInRow - 1) / 2) : 0;
 
-      const desiredScale = ringCount > 40 ? 0.85 : 1.0;
+      // 1. sıra ön-alt yarım ay (Y: ~1220), 2. sıra arka-üst yay (Y: ~760), 3+ sıralar dışa doğru
+      let baseY = CENTER_Y + 265;
+      let arcCurve = -75; // uçlar hafif yukarı kıvrılsın (gerçek yarım ay halay!)
+      if (info.row === 1) {
+        baseY = CENTER_Y - 145;
+        arcCurve = 65;
+      } else if (info.row === 2) {
+        baseY = CENTER_Y + 395;
+        arcCurve = -60;
+      } else if (info.row >= 3) {
+        baseY = CENTER_Y - 265 - (info.row - 3) * 85;
+        arcCurve = 55;
+      }
+
+      const tx = CENTER_X + offsetFromCenter * spacingX + groupShiftX;
+      const ty = baseY + (normPos * normPos) * arcCurve + groupShiftY;
+
+      d.x += (tx - d.x) * Math.min(1, dt * 7.5);
+      d.y += (ty - d.y) * Math.min(1, dt * 7.5);
+      d.groupSway = groupSway;
+      d.groupDip = groupDip;
+
+      const desiredScale = info.row === 0 ? 1.04 : (info.row === 1 ? 0.94 : 0.86);
       d.scale += (desiredScale - d.scale) * Math.min(1, dt * 6);
     }
 
@@ -1113,66 +1177,22 @@
       ctx.save();
       const pulse = 1 + Math.sin(now * 0.006) * 0.07;
       const spotGrad = ctx.createRadialGradient(
-        centerLeader.x, centerLeader.y + 42, 8,
-        centerLeader.x, centerLeader.y + 42, 90 * pulse
+        centerLeader.x, centerLeader.y + 44, 8,
+        centerLeader.x, centerLeader.y + 44, 96 * pulse
       );
       spotGrad.addColorStop(0, 'rgba(250, 204, 21, 0.55)');
       spotGrad.addColorStop(0.6, 'rgba(245, 158, 11, 0.22)');
       spotGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
       ctx.fillStyle = spotGrad;
       ctx.beginPath();
-      ctx.ellipse(centerLeader.x, centerLeader.y + 42, 92 * pulse, 36 * pulse, 0, 0, Math.PI * 2);
+      ctx.ellipse(centerLeader.x, centerLeader.y + 44, 96 * pulse, 36 * pulse, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.ellipse(centerLeader.x, centerLeader.y + 42, 62 * pulse, 23 * pulse, 0, 0, Math.PI * 2);
+      ctx.ellipse(centerLeader.x, centerLeader.y + 44, 64 * pulse, 23 * pulse, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.restore();
-    }
-
-    // 2) Komşu halaycıların kalkık elleri arasında kenetlenme bağı (El ele halay zinciri)
-    if (!inRaid && ringDancers.length >= 2) {
-      ctx.save();
-      const armPump = Math.sin(beatTime * Math.PI * 2) * 8;
-      for (let i = 0; i < ringDancers.length; i++) {
-        const a = ringDancers[i];
-        const b = ringDancers[(i + 1) % ringDancers.length];
-        if (a.leaving || b.leaving || a.tired || b.tired) continue;
-        if (now < a.knockedUntil || now < b.knockedUntil) continue;
-        if (Math.hypot(a.x - b.x, a.y - b.y) > 520) continue;
-
-        const aBounce = Math.abs(Math.sin(beatTime * Math.PI + a.bobOffset)) * 16;
-        const bBounce = Math.abs(Math.sin(beatTime * Math.PI + b.bobOffset)) * 16;
-        // Kalkık eller omuz hizasında (sprite'ın üst-yan kısmı)
-        const dirX = b.x >= a.x ? 1 : -1;
-        const ax = a.x + dirX * 42;
-        const ay = a.y - aBounce - 34 - armPump * 0.5;
-        const bx = b.x - dirX * 42;
-        const by = b.y - bBounce - 34 - armPump * 0.5;
-
-        const midX = (ax + bx) / 2;
-        const midY = (ay + by) / 2 - 6 - armPump * 0.4;
-
-        // Sıcak ten rengi / altın parıltılı el ele bağlantı kemeri
-        ctx.strokeStyle = 'rgba(253, 186, 116, 0.88)';
-        ctx.lineWidth = 6;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(ax, ay);
-        ctx.quadraticCurveTo(midX, midY, bx, by);
-        ctx.stroke();
-
-        // Kenetlenen eller vurgusu
-        ctx.fillStyle = '#fdba74';
-        ctx.strokeStyle = '#9a3412';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.arc(midX, midY + 2, 6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
       ctx.restore();
     }
 
@@ -1189,16 +1209,21 @@
     const isGlowing = now < (d.glowUntil || 0);
     const s = d.scale || 1.0;
 
-    // Ritim zıplaması, dinamik esneme (squash & stretch) ve halay salınımı
+    // Senkronize gerçek halay ritmi (hep birlikte zıplama, çök-kalk ve omuz titretme)
     const activeDance = !d.tired && !knocked;
-    const beatSin = Math.sin(beatTime * Math.PI + d.bobOffset);
-    const stepBounce = activeDance ? Math.abs(beatSin) * 18 : 0;
-    const sway = activeDance ? beatSin * 0.075 : 0;
-    const stretchY = activeDance ? 1 + Math.abs(beatSin) * 0.055 : (d.tired ? 0.86 : 1);
-    const stretchX = activeDance ? 1 - Math.abs(beatSin) * 0.035 : (d.tired ? 1.08 : 1);
+    const syncBeat = Math.sin(beatTime * Math.PI);
+    const stepBounce = activeDance ? Math.abs(syncBeat) * 16 : 0;
+    const dip = activeDance ? (d.groupDip || 0) : 0;
+    const sway = activeDance ? (d.groupSway || 0) : 0;
+    const stretchY = activeDance
+      ? 1 + Math.abs(syncBeat) * 0.055 - (dip / 14) * 0.08
+      : (d.tired ? 0.86 : 1);
+    const stretchX = activeDance
+      ? 1 - Math.abs(syncBeat) * 0.03 + (dip / 14) * 0.05
+      : (d.tired ? 1.08 : 1);
 
     const sprite = pickSpriteForDancer(d);
-    const targetH = (d.isLeader ? 175 : 148) * s;
+    const targetH = (d.isLeader ? 185 : 162) * s;
 
     ctx.save();
     ctx.translate(d.x, d.y + 44); // Ayak tabanı pivot noktası
